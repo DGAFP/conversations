@@ -12,6 +12,7 @@ and this project adheres to
 - Recognize missing ORAS manifests when publishing a first release image.
 - Deliver Kapsule releases through protected RC/stable tags, preserving image
   digests with observed Flux/recipe proof and serialized recovery.
+- ✨(auth) send invitation confirmation codes via Scaleway TEM HTTP API.
 - Update dnspython and Soup Sieve to clear the staging security scan.
 - Integrate upstream v0.0.29 and preserve RH streaming and source links.
 - Target main for upstream updates and record signed snapshot imports.
