@@ -8,6 +8,7 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- Style RH invitation email and ProConnect confirmation page with DSFR.
 - Update cross-spawn and react-router to clear the frontend Trivy scan.
 - Recognize missing ORAS manifests when publishing a first release image.
 - Deliver Kapsule releases through protected RC/stable tags, preserving image

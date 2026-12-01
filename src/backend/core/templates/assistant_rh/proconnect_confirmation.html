@@ -1,32 +1,36 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+{% extends "assistant_rh/base.html" %}
+{% block extra_head %}
   {% if confirmed %}
     <meta http-equiv="refresh" content="0;url={% url 'assistant-rh-proconnect-login' %}">
   {% endif %}
-  <title>Activer votre accès | Assistant RH</title>
-</head>
-<body>
-  <main>
-    <h1>Activer votre accès à l’Assistant RH</h1>
-    {% if confirmed %}
-      <p>Votre accès est activé.</p>
-    {% else %}
-      <p>Saisissez le code reçu sur votre adresse professionnelle.</p>
-      {% if invalid_code %}
-        <p role="alert">Ce code est incorrect ou a expiré.</p>
-      {% endif %}
-      <form method="post">
-        {% csrf_token %}
-        <label for="code">Code de confirmation</label>
-        <input id="code" name="code" type="text" required maxlength="12"
-               autocomplete="one-time-code" autocapitalize="none" spellcheck="false">
-        <button type="submit">Activer mon accès</button>
-      </form>
-    {% endif %}
-    <p><a href="{% url 'assistant-rh-proconnect-login' %}">Reprendre la connexion avec ProConnect</a></p>
-  </main>
-</body>
-</html>
+{% endblock %}
+{% block title %}Activer votre accès — L’Assistant RH{% endblock %}
+{% block content %}
+<span class="fr-badge">Activation ProConnect</span>
+<h1>Activer votre accès à l’Assistant RH</h1>
+{% if confirmed %}
+  <div class="fr-alert fr-alert--success" role="status">
+    Votre accès est activé. Redirection vers votre session en cours…
+  </div>
+{% else %}
+  <p class="fr-lead">Saisissez le code reçu sur votre adresse professionnelle.</p>
+  {% if invalid_code %}
+    <div class="fr-alert fr-alert--error" role="alert">
+      Ce code est incorrect ou a expiré. Vérifiez le dernier e-mail reçu et réessayez.
+    </div>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <div class="fr-input-group">
+      <label for="code">Code de confirmation</label>
+      <span class="fr-hint">Code à 12 caractères, valable 10 minutes dans ce navigateur (5 essais maximum).</span>
+      <input id="code" class="fr-input-code" name="code" type="text" required maxlength="12"
+             autocomplete="one-time-code" autocapitalize="none" spellcheck="false" autofocus>
+    </div>
+    <button type="submit">Activer mon accès</button>
+  </form>
+  <p class="fr-note">Si vous ne trouvez pas le message, vérifiez vos courriers indésirables ou relancez la connexion ci-dessous.</p>
+{% endif %}
+<hr class="fr-divider">
+<p><a class="button-secondary" href="{% url 'assistant-rh-proconnect-login' %}">Reprendre la connexion avec ProConnect</a></p>
+{% endblock %}

@@ -3,17 +3,314 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Conversations — Assistant RH{% endblock %}</title>
+    {% block extra_head %}{% endblock %}
+    <title>{% block title %}L’Assistant RH — République Française{% endblock %}</title>
     <style nonce="{{ request.csp_nonce }}">
-      body { font-family: system-ui, sans-serif; background: #f6f6f6; color: #161616; margin: 0; }
-      main { max-width: 28rem; margin: 8vh auto; padding: 2rem; background: white; }
-      label, input { display: block; }
-      input { box-sizing: border-box; width: 100%; padding: .75rem; margin-top: .5rem; font: inherit; }
-      button { background: #000091; color: white; border: 0; padding: .75rem 1.25rem; font: inherit; cursor: pointer; }
-      .errorlist { color: #b34000; }
-      a { color: #000091; }
-      .button-secondary { display: inline-block; border: 1px solid #000091; padding: .75rem 1.25rem; text-decoration: none; }
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        font-family: "Marianne", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+        font-size: 1rem;
+        line-height: 1.5;
+        background: #f6f6f6;
+        color: #161616;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* DSFR header */
+      .fr-header {
+        background: #ffffff;
+        border-bottom: 1px solid #dddddd;
+        box-shadow: 0 2px 6px rgba(0, 0, 18, 0.06);
+      }
+      .fr-header__inner {
+        max-width: 68rem;
+        margin: 0 auto;
+        padding: 1rem 1.5rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1.25rem;
+      }
+      .fr-brand {
+        display: inline-flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        color: #161616;
+      }
+      .fr-tricolor {
+        display: inline-flex;
+        width: 2.25rem;
+        height: 0.5rem;
+        border: 1px solid #e5e5e5;
+      }
+      .fr-tricolor__blue { flex: 1; background: #000091; }
+      .fr-tricolor__white { flex: 1; background: #ffffff; }
+      .fr-tricolor__red { flex: 1; background: #e1000f; }
+      .fr-brand__name {
+        font-size: 0.75rem;
+        font-weight: 700;
+        line-height: 1.05;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .fr-brand__motto {
+        font-size: 0.625rem;
+        font-style: italic;
+        line-height: 1.1;
+        color: #3a3a3a;
+      }
+      .fr-header__sep {
+        width: 1px;
+        height: 2.5rem;
+        background: #dddddd;
+      }
+      .fr-header__service {
+        display: flex;
+        flex-direction: column;
+        gap: 0.125rem;
+      }
+      .fr-header__title {
+        font-size: 1.125rem;
+        font-weight: 700;
+        color: #000091;
+        line-height: 1.25;
+      }
+      .fr-header__subtitle {
+        font-size: 0.8125rem;
+        color: #666666;
+        line-height: 1.3;
+      }
+
+      /* Main container and DSFR card */
+      .fr-main {
+        flex: 1 0 auto;
+        width: 100%;
+        padding: 2.5rem 1rem 3rem;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+      }
+      .fr-card {
+        width: 100%;
+        max-width: 34rem;
+        background: #ffffff;
+        border: 1px solid #e5e5e5;
+        border-top: 4px solid #000091;
+        padding: 2.25rem 2rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 18, 0.05);
+      }
+
+      /* Typography and DSFR elements */
+      .fr-badge {
+        display: inline-block;
+        margin-bottom: 0.875rem;
+        padding: 0.1875rem 0.625rem;
+        background: #e8edff;
+        color: #000091;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        border-radius: 0.25rem;
+      }
+      h1 {
+        margin: 0 0 0.75rem;
+        font-size: 1.5rem;
+        line-height: 1.3;
+        font-weight: 700;
+        color: #161616;
+      }
+      p { margin: 0 0 1rem; color: #3a3a3a; }
+      .fr-lead {
+        font-size: 1.0625rem;
+        color: #3a3a3a;
+        margin-bottom: 1.5rem;
+      }
+      .fr-hint {
+        display: block;
+        margin: 0.25rem 0 0.5rem;
+        font-size: 0.8125rem;
+        color: #666666;
+      }
+
+      /* DSFR forms */
+      form p { margin: 0 0 1.25rem; }
+      .fr-input-group { margin-bottom: 1.5rem; }
+      label {
+        display: block;
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: #161616;
+        margin-bottom: 0.25rem;
+      }
+      input[type="text"],
+      input[type="email"],
+      input[type="password"],
+      input:not([type]) {
+        display: block;
+        width: 100%;
+        padding: 0.6875rem 1rem;
+        font: inherit;
+        color: #161616;
+        background: #eeeeee;
+        border: 0;
+        border-bottom: 2px solid #3a3a3a;
+        border-radius: 0.25rem 0.25rem 0 0;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
+      input:focus {
+        outline: 2px solid #0a76f6;
+        outline-offset: 2px;
+        border-bottom-color: #000091;
+        background: #e8edff;
+      }
+      .fr-input-code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 1.375rem;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        text-align: center;
+      }
+
+      /* DSFR buttons and links */
+      button,
+      .fr-btn {
+        display: inline-block;
+        width: 100%;
+        background: #000091;
+        color: #ffffff;
+        border: 0;
+        padding: 0.75rem 1.5rem;
+        font: inherit;
+        font-weight: 700;
+        text-align: center;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+      }
+      button:hover,
+      .fr-btn:hover { background: #1212ff; }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 2px solid #0a76f6;
+        outline-offset: 2px;
+      }
+      a { color: #000091; text-underline-offset: 0.2em; }
+      .button-secondary {
+        display: inline-block;
+        width: 100%;
+        text-align: center;
+        color: #000091;
+        background: #ffffff;
+        border: 1px solid #000091;
+        padding: 0.6875rem 1.25rem;
+        font-weight: 700;
+        text-decoration: none;
+        transition: background-color 0.15s ease;
+      }
+      .button-secondary:hover { background: #f5f5fe; }
+
+      /* DSFR alerts */
+      .fr-alert {
+        padding: 0.875rem 1rem;
+        margin-bottom: 1.25rem;
+        border-left: 4px solid #000091;
+        background: #f5f5fe;
+        font-size: 0.9375rem;
+      }
+      .fr-alert--error {
+        border-left-color: #ce0500;
+        background: #fef4f4;
+        color: #ce0500;
+        font-weight: 500;
+      }
+      .fr-alert--success {
+        border-left-color: #18753c;
+        background: #f3faf5;
+        color: #18753c;
+        font-weight: 500;
+      }
+      .errorlist {
+        list-style: none;
+        padding: 0.625rem 0.875rem;
+        margin: 0 0 1rem;
+        background: #fef4f4;
+        border-left: 4px solid #ce0500;
+        color: #ce0500;
+        font-size: 0.875rem;
+      }
+
+      .fr-divider, hr {
+        border: 0;
+        border-top: 1px solid #e5e5e5;
+        margin: 1.5rem 0;
+      }
+      .fr-note {
+        font-size: 0.875rem;
+        color: #666666;
+        margin-top: 1.25rem;
+        margin-bottom: 0;
+      }
+
+      /* DSFR footer */
+      .fr-footer {
+        flex-shrink: 0;
+        background: #ffffff;
+        border-top: 2px solid #000091;
+        padding: 1.25rem 1.5rem;
+        font-size: 0.8125rem;
+        color: #666666;
+      }
+      .fr-footer__inner {
+        max-width: 68rem;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      @media (max-width: 36rem) {
+        .fr-header__sep { display: none; }
+        .fr-card { padding: 1.5rem 1.25rem; }
+        h1 { font-size: 1.3125rem; }
+      }
     </style>
   </head>
-  <body><main>{% block content %}{% endblock %}</main></body>
+  <body>
+    <header class="fr-header" role="banner">
+      <div class="fr-header__inner">
+        <div class="fr-brand">
+          <span class="fr-tricolor" aria-hidden="true">
+            <span class="fr-tricolor__blue"></span>
+            <span class="fr-tricolor__white"></span>
+            <span class="fr-tricolor__red"></span>
+          </span>
+          <span class="fr-brand__name">République<br>Française</span>
+          <span class="fr-brand__motto">Liberté · Égalité · Fraternité</span>
+        </div>
+        <div class="fr-header__sep" aria-hidden="true"></div>
+        <div class="fr-header__service">
+          <span class="fr-header__title">L’Assistant RH</span>
+          <span class="fr-header__subtitle">DGAFP · Services du Premier ministre</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="fr-main" role="main">
+      <div class="fr-card">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+
+    <footer class="fr-footer" role="contentinfo">
+      <div class="fr-footer__inner">
+        <span>République Française — L’Assistant RH</span>
+        <span>Service géré par la DGAFP · Accès sécurisé</span>
+      </div>
+    </footer>
+  </body>
 </html>

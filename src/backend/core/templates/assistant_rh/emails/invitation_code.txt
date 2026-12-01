@@ -1,0 +1,14 @@
+Votre code est {{ code }}. Il expire dans 10 minutes.
+
+Bonjour,
+
+Vous avez initié l’activation de votre accès à L’Assistant RH avec ProConnect.
+Saisissez ce code dans la page de confirmation ouverte dans votre navigateur (5 essais maximum) :
+
+Code de confirmation : {{ code }}
+
+Si vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer cet e-mail.
+
+--
+L’Assistant RH · République Française (DGAFP)
+Message automatique — merci de ne pas y répondre.
