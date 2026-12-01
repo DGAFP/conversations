@@ -64,7 +64,11 @@ habituelle redevient ProConnect et le formulaire local explicite
 `/api/v1.0/local/authenticate/` exige en plus la liste fermée
 `ASSISTANT_RH_LOCAL_LOGIN_ALLOWED_EMAILS`. La sonde reste autorisée dans cette
 liste. Les comptes administrateurs n'ont pas d'exception sur ce formulaire.
-L'administration Django conserve son formulaire existant.
+L'administration Django conserve son formulaire existant. En **production**,
+conserver la valeur par défaut `ASSISTANT_RH_LOCAL_LOGIN_IS_DEFAULT=false`
+(définie dans `assistant_rh_settings.py`) afin que ProConnect soit la connexion
+par défaut sur `/api/v1.0/authenticate/` plutôt que le formulaire
+e-mail/mot de passe.
 
 Pour désactiver temporairement ProConnect sur le chart actuellement qualifié,
 `restore-local-login.py --kubeconfig <staging> --apply` applique uniquement
