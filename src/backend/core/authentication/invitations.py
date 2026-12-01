@@ -11,6 +11,7 @@ from django.core.mail import get_connection, send_mail
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
@@ -112,13 +113,18 @@ def start(request, claims):
         invitation.attempts = 0
         invitation.save(update_fields=["challenge_expires_at", "challenge_digest", "attempts"])
 
+    context = {"code": code}
+    text_body = render_to_string("assistant_rh/emails/invitation_code.txt", context)
+    html_body = render_to_string("assistant_rh/emails/invitation_code.html", context)
+
     try:
         sent = send_mail(
-            "Votre code d’activation Assistant RH",
-            f"Votre code est {code}. Il expire dans 10 minutes.",
+            "Votre code d’activation — L’Assistant RH",
+            text_body,
             settings.EMAIL_FROM,
             [invitation.email],
             connection=get_connection(timeout=10),
+            html_message=html_body,
         )
     except OSError, ScalewayTEMError:
         sent = 0

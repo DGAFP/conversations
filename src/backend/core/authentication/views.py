@@ -7,7 +7,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
-from csp.constants import SELF
+from csp.constants import NONCE, SELF
 from csp.decorators import csp_replace
 from lasuite.oidc_login.views import (
     OIDCAuthenticationCallbackView as LaSuiteOIDCAuthenticationCallbackView,
@@ -49,7 +49,7 @@ class OIDCAuthenticationCallbackView(LaSuiteOIDCAuthenticationCallbackView):
 @sensitive_post_parameters("code")
 @never_cache
 @csrf_protect
-@csp_replace({"form-action": [SELF]})
+@csp_replace({"form-action": [SELF], "style-src": [NONCE]})
 @require_http_methods(["GET", "POST"])
 def confirm_invitation(request):
     """Complete the pending invitation and let OIDC start a standard session."""

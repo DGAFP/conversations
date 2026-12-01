@@ -1,6 +1,7 @@
 """Assistant RH invitation import and confirmation."""
 
 import json
+import re
 from datetime import timedelta
 from io import StringIO
 
@@ -200,14 +201,34 @@ def test_confirmation_checks_browser_csrf_and_replay(invite, oidc_callback):
     assert "_auth_user_id" not in client.session
     code = mail.outbox[-1].body.split()[3].rstrip(".")
     assert mail.outbox[-1].to == [invite.email]
+    html_alternatives = [
+        content
+        for content, mimetype in getattr(mail.outbox[-1], "alternatives", [])
+        if mimetype == "text/html"
+    ]
+    assert len(html_alternatives) == 1
+    assert code in html_alternatives[0]
+    assert "#000091" in html_alternatives[0]
+    assert "L’Assistant RH" in html_alternatives[0]
     assert not User.objects.filter(sub="new-proconnect-sub").exists()
     resume = reverse("assistant-rh-proconnect-login")
     assert Client().post(url, {"code": code}).url == resume
     assert client.post(url, {"code": code}).status_code == 403
 
     response = client.get(url)
-    assert "Saisissez le code" in response.content.decode()
-    assert "form-action 'self'" in response["Content-Security-Policy"]
+    html = response.content.decode()
+    assert "Saisissez le code" in html
+    assert "L’Assistant RH" in html
+    assert "République" in html
+    directives = dict(
+        directive.strip().split(" ", 1)
+        for directive in response["Content-Security-Policy"].split(";")
+    )
+    nonce = re.search(r'<style nonce="([^" ]+)">', html)[1]
+    assert directives["form-action"] == "'self'"
+    assert directives["style-src"] == f"'nonce-{nonce}'"
+    assert directives["script-src"] == "'none'"
+    assert directives["img-src"] == "'none'"
     csrf = client.cookies["csrftoken"].value
     response = client.post(url, {"code": code}, HTTP_X_CSRFTOKEN=csrf)
     assert response.status_code == 200
@@ -336,6 +357,9 @@ def test_scaleway_tem_failure_keeps_invitation_pending_and_allows_retry(
         "name": "Assistant RH",
     }
     code = payload["text"].split()[3].rstrip(".")
+    assert code in payload["html"]
+    assert "#000091" in payload["html"]
+    assert "L’Assistant RH" in payload["html"]
     assert invitations.confirm(
         request.session[invitations.SESSION_KEY],
         code,
