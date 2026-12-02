@@ -189,6 +189,7 @@ class PackageTest(unittest.TestCase):
                 "urn:assistant-rh:conversations:production",
             )
             self.assertEqual(backend_env["ASSISTANT_RH_SIGNING_KID"], "production-2026-12")
+            self.assertEqual(backend_env["ASSISTANT_RH_INVITATIONS_ENABLED"], "true")
             self.assertEqual(backend_env["ASSISTANT_RH_LOCAL_LOGIN_IS_DEFAULT"], "false")
             self.assertEqual(
                 backend_env["OIDC_OP_URL"], "https://auth.agentconnect.gouv.fr/api/v2"

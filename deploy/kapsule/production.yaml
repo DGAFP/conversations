@@ -18,6 +18,7 @@ backend:
     DB_NAME: conversations
     DB_USER: conversations_app
     ASSISTANT_RH_ENABLED: "true"
+    ASSISTANT_RH_INVITATIONS_ENABLED: "true"
     ASSISTANT_RH_LOCAL_LOGIN_ENABLED: "true"
     ASSISTANT_RH_LOCAL_LOGIN_IS_DEFAULT: "false"
     ASSISTANT_RH_OIDC_ENABLED: "true"
