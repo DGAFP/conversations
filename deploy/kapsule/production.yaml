@@ -1,0 +1,162 @@
+# Configuration non secrète de la production Kapsule.
+fullnameOverride: conversations
+image:
+  repository: rg.fr-par.scw.cloud/assistant-rh-production/conversations-backend
+  credentials:
+    name: scw-registry
+backend:
+  replicas: 2
+  envFrom:
+    - secretRef: {name: conversations-runtime}
+    - secretRef: {name: conversations-proconnect}
+    - secretRef: {name: conversations-tem, optional: true}
+  envVars:
+    DJANGO_CONFIGURATION: Production
+    DJANGO_SETTINGS_MODULE: conversations.settings
+    DB_HOST: "10.20.1.2"
+    DB_PORT: "5432"
+    DB_NAME: conversations
+    DB_USER: conversations_app
+    ASSISTANT_RH_ENABLED: "true"
+    ASSISTANT_RH_LOCAL_LOGIN_ENABLED: "true"
+    ASSISTANT_RH_LOCAL_LOGIN_IS_DEFAULT: "false"
+    ASSISTANT_RH_OIDC_ENABLED: "true"
+    ASSISTANT_RH_LOCAL_LOGIN_ALLOWED_EMAILS: observability-production@assistant-rh.invalid
+    FRONTEND_SILENT_LOGIN_ENABLED: "false"
+    OIDC_OP_URL: https://auth.agentconnect.gouv.fr/api/v2
+    OIDC_OP_JWKS_ENDPOINT: https://auth.agentconnect.gouv.fr/api/v2/jwks
+    OIDC_OP_AUTHORIZATION_ENDPOINT: https://auth.agentconnect.gouv.fr/api/v2/authorize
+    OIDC_OP_TOKEN_ENDPOINT: https://auth.agentconnect.gouv.fr/api/v2/token
+    OIDC_OP_USER_ENDPOINT: https://auth.agentconnect.gouv.fr/api/v2/userinfo
+    OIDC_OP_LOGOUT_ENDPOINT: https://auth.agentconnect.gouv.fr/api/v2/session/end
+    OIDC_RP_SIGN_ALGO: RS256
+    OIDC_RP_SCOPES: openid email given_name usual_name
+    OIDC_USERINFO_FULLNAME_FIELDS: given_name,usual_name
+    OIDC_USERINFO_SHORTNAME_FIELD: given_name
+    OIDC_AUTH_REQUEST_EXTRA_PARAMS: '{"acr_values": "eidas1"}'
+    OIDC_USE_NONCE: "true"
+    OIDC_USE_PKCE: "true"
+    OIDC_PKCE_CODE_CHALLENGE_METHOD: S256
+    OIDC_FALLBACK_TO_EMAIL_FOR_IDENTIFICATION: "false"
+    OIDC_REDIRECT_REQUIRE_HTTPS: "true"
+    OIDC_REDIRECT_ALLOWED_HOSTS: assistant-rh.beta.gouv.fr
+    OIDC_STORE_ACCESS_TOKEN: "false"
+    OIDC_STORE_REFRESH_TOKEN: "false"
+    OIDC_STORE_ID_TOKEN: "true"
+    ASSISTANT_RH_API_URL: http://assistant-rh-api.assistant-rh-api.svc.cluster.local:8000/v1
+    ASSISTANT_RH_DELEGATION_ISSUER: urn:assistant-rh:conversations:production
+    ASSISTANT_RH_API_AUDIENCE: assistant-rh-api
+    ASSISTANT_RH_SIGNING_KID: production-2026-12
+    ASSISTANT_RH_SIGNING_KEY_FILE: /etc/conversations-identity/signing.pem
+    ASSISTANT_RH_AUDIT_KEY_FILE: /etc/conversations-identity/audit.key
+    DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,conversations-backend,conversations-backend.conversations.svc.cluster.local,assistant-rh.beta.gouv.fr
+    DJANGO_CSRF_TRUSTED_ORIGINS: https://assistant-rh.beta.gouv.fr
+    DJANGO_EMAIL_BACKEND: core.mail.ScalewayTEMEmailBackend
+    DJANGO_EMAIL_FROM: "Assistant RH <ne-pas-repondre@assistant-rh.beta.gouv.fr>"
+    SCW_TEM_PROJECT_ID: c1d3f629-d08d-439d-ba76-f115ea06e579
+    SCW_TEM_REGION: fr-par
+    ENVIRONMENT: production
+    LOGIN_REDIRECT_URL: "/"
+    LOGIN_REDIRECT_URL_FAILURE: "/"
+    LOGOUT_REDIRECT_URL: "/"
+    FEATURE_FLAG_DOCUMENT_UPLOAD: DISABLED
+    FEATURE_FLAG_PRESENTATION_GENERATION: DISABLED
+    FEATURE_FLAG_WEB_SEARCH: DISABLED
+    FEATURE_FLAG_DATAGOUV_CONNECTOR: DISABLED
+    PGCONNECT_TIMEOUT: "5"
+    PGSSLMODE: verify-ca
+    PGSSLROOTCERT: /etc/scaleway-ca/postgres.pem
+    LLM_DEFAULT_MODEL_HRID: assistant-rh-matte
+    LLM_CONFIGURATION_FILE_PATH: /etc/conversations-llm/config.json
+  extraVolumes:
+    - name: identity
+      secret: {secretName: conversations-identity}
+    - name: scaleway-ca
+      secret: {secretName: scaleway-database-ca}
+    - name: llm-config
+      configMap: {name: conversations-llm-configuration}
+  extraVolumeMounts:
+    - {name: identity, mountPath: /etc/conversations-identity, readOnly: true}
+    - {name: scaleway-ca, mountPath: /etc/scaleway-ca, readOnly: true}
+    - {name: llm-config, mountPath: /etc/conversations-llm, readOnly: true}
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "2", memory: 2Gi}
+  migrateJobAnnotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+  jobs:
+    activeDeadlineSeconds: 300
+    ttlSecondsAfterFinished: 600
+    backoffLimit: 1
+  migrate:
+    command: [python, manage.py, migrate, --check, --no-input]
+  createsuperuser:
+    enabled: false
+  celeryBeat:
+    enabled: false
+  celeryWorkers:
+  - name: default
+    replicas: 1
+    command: []
+    args:
+    - celery
+    - -A
+    - conversations.celery_app
+    - worker
+    - -l
+    - INFO
+    - -n
+    - conversations@%h
+    - --concurrency=1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: '1'
+        memory: 1Gi
+    probes:
+      liveness:
+        exec:
+          command:
+          - /bin/sh
+          - -c
+          - celery -A conversations.celery_app inspect ping -d conversations@$HOSTNAME
+        initialDelaySeconds: 30
+        periodSeconds: 60
+        timeoutSeconds: 15
+        failureThreshold: 3
+      readiness:
+        exec:
+          command:
+          - /bin/sh
+          - -c
+          - celery -A conversations.celery_app inspect ping -d conversations@$HOSTNAME
+        initialDelaySeconds: 20
+        periodSeconds: 30
+        timeoutSeconds: 15
+        failureThreshold: 3
+frontend:
+  replicas: 2
+  image:
+    repository: rg.fr-par.scw.cloud/assistant-rh-production/conversations-frontend
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+ingress:
+  enabled: true
+  className: traefik
+  host: assistant-rh.beta.gouv.fr
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: 'true'
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  tls:
+    enabled: true
+    secretName: conversations-tls
+ingressAdmin:
+  enabled: false
+ingressMedia:
+  enabled: false

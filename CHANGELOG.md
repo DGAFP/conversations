@@ -8,6 +8,7 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- Add Kapsule production Helm values and packaging test coverage.
 - Style RH invitation email and ProConnect confirmation page with DSFR.
 - Update cross-spawn and react-router to clear the frontend Trivy scan.
 - Recognize missing ORAS manifests when publishing a first release image.
