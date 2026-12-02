@@ -242,13 +242,25 @@ class PackageTest(unittest.TestCase):
             )
             self.assertTrue(ingress["tls"]["enabled"])
             self.assertEqual(ingress["tls"]["secretName"], "conversations-tls")
+            ingress_admin = sealed["ingressAdmin"]
+            self.assertTrue(ingress_admin["enabled"])
+            self.assertEqual(ingress_admin["host"], "assistant-rh.beta.gouv.fr")
+            self.assertEqual(
+                ingress_admin["annotations"]["traefik.ingress.kubernetes.io/router.middlewares"],
+                "conversations-admin-ip-allowlist@kubernetescrd",
+            )
+            self.assertNotIn("cert-manager.io/cluster-issuer", ingress_admin["annotations"])
+            self.assertTrue(ingress_admin["tls"]["enabled"])
+            self.assertEqual(ingress_admin["tls"]["secretName"], "conversations-tls")
             rendered = subprocess.run(
                 ["helm", "template", RELEASE, str(archive), "-n", RELEASE],
                 capture_output=True,
                 text=True,
             )
             self.assertEqual(rendered.returncode, 0, rendered.stderr)
-            self.assertEqual(rendered.stdout.count("kind: Ingress\n"), 1)
+            self.assertEqual(rendered.stdout.count("kind: Ingress\n"), 2)
+            self.assertIn("name: conversations-admin", rendered.stdout)
+            self.assertIn("conversations-admin-ip-allowlist@kubernetescrd", rendered.stdout)
             self.assertIn("assistant-rh.beta.gouv.fr", rendered.stdout)
             self.assertIn("conversations-tls", rendered.stdout)
             self.assertIn("letsencrypt-prod", rendered.stdout)
