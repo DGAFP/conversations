@@ -1,0 +1,99 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate "Home" %}</a>
+  &rsaquo; <a href="{% url 'admin:core_assistantrhinvitation_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; {% translate "Import CSV" %}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <fieldset class="module aligned">
+      <h2>{% translate "Upload CSV for preview" %}</h2>
+      {% if form.non_field_errors %}
+        <div class="errornote">{{ form.non_field_errors }}</div>
+      {% endif %}
+      {% for field in form %}
+        <div class="form-row{% if field.errors %} errors{% endif %}">
+          {{ field.errors }}
+          <div>
+            {{ field.label_tag }}
+            {{ field }}
+            {% if field.help_text %}
+              <div class="help">{{ field.help_text }}</div>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </fieldset>
+    <div class="submit-row">
+      <input type="submit" value="{% translate 'Preview import' %}" class="default">
+      <a href="{% url 'admin:core_assistantrhinvitation_changelist' %}" class="closelink">{% translate "Back" %}</a>
+    </div>
+  </form>
+
+  {% if preview_rows %}
+    <fieldset class="module">
+      <h2>{% translate "Preview summary" %}</h2>
+      <ul>
+        <li><strong>{% translate "Groups:" %}</strong> {{ preview_groups|join:", " }}</li>
+        <li><strong>{% translate "Renew expired unused invitations:" %}</strong> {{ preview_renew_expired|yesno }}</li>
+        <li><strong>{% translate "Would import:" %}</strong> {{ preview_counts.imported }}</li>
+        <li><strong>{% translate "Would renew:" %}</strong> {{ preview_counts.renewed }}</li>
+        <li><strong>{% translate "Already active:" %}</strong> {{ preview_counts.existing }}</li>
+        <li><strong>{% translate "Already used:" %}</strong> {{ preview_counts.used }}</li>
+        <li><strong>{% translate "Expired skipped:" %}</strong> {{ preview_counts.expired }}</li>
+        <li><strong>{% translate "Existing user account (manual review):" %}</strong> {{ preview_counts.manual_review }}</li>
+        <li><strong>{% translate "Duplicate rows:" %}</strong> {{ preview_counts.duplicates }}</li>
+        <li><strong>{% translate "Total CSV rows:" %}</strong> {{ preview_counts.total_rows }}</li>
+      </ul>
+    </fieldset>
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="confirm">
+      <input type="hidden" name="preview_token" value="{{ preview_token }}">
+      <div class="submit-row">
+        <input type="submit" value="{% translate 'Confirm import' %}" class="default">
+      </div>
+    </form>
+
+    {% if preview_truncated %}
+      <p class="help">
+        {% blocktranslate with shown=preview_rows|length total=preview_total_rows %}Showing the first {{ shown }} rows out of {{ total }}. All {{ total }} rows will be processed on confirmation.{% endblocktranslate %}
+      </p>
+    {% endif %}
+
+    <div class="results">
+      <table>
+        <thead>
+          <tr>
+            <th>{% translate "Line" %}</th>
+            <th>{% translate "Email" %}</th>
+            <th>{% translate "Result" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in preview_rows %}
+            <tr>
+              <td>{{ row.line }}</td>
+              <td>{{ row.email }}</td>
+              <td>{{ row.display_status }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

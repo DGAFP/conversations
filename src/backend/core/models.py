@@ -580,10 +580,10 @@ class MinistryGrant(models.Model):
 
 
 class AssistantRHInvitation(BaseModel):
-    """Single-use admission of a new ProConnect identity to one RH group."""
+    """Single-use admission of a new ProConnect identity to one or more RH groups."""
 
     email = models.EmailField(unique=True)
-    group = models.ForeignKey(auth_models.Group, on_delete=models.SET_NULL, null=True)
+    groups = models.ManyToManyField(auth_models.Group, related_name="assistant_rh_invitations")
     expires_at = models.DateTimeField()
     accepted_at = models.DateTimeField(null=True, editable=False)
     challenge_expires_at = models.DateTimeField(null=True, editable=False)

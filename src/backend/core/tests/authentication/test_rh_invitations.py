@@ -5,7 +5,7 @@ import re
 from datetime import timedelta
 from io import StringIO
 
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.core.management import CommandError, call_command
 from django.test import Client
@@ -43,11 +43,12 @@ def fixture_invite(corpus_group, settings):
     settings.ASSISTANT_RH_INVITATIONS_ENABLED = True
     settings.OIDC_OP_URL = "https://issuer.test"
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
-    return AssistantRHInvitation.objects.create(
+    invitation = AssistantRHInvitation.objects.create(
         email="agent@example.org",
-        group=corpus_group,
         expires_at=timezone.now() + timedelta(days=1),
     )
+    invitation.groups.add(corpus_group)
+    return invitation
 
 
 def test_import_preview_apply_and_reimport(tmp_path, corpus_group):
@@ -107,13 +108,13 @@ def test_import_renew_expired_invitation(tmp_path, corpus_group, state):
     former_group = Group.objects.create(name="Former corpus")
     invitation = AssistantRHInvitation.objects.create(
         email="agent@example.org",
-        group=former_group,
         expires_at=now + timedelta(days=1 if state == "active" else -1),
         accepted_at=now - timedelta(days=2) if state == "used" else None,
         challenge_expires_at=now - timedelta(days=1),
         challenge_digest="old-digest",
         attempts=3,
     )
+    invitation.groups.add(former_group)
     original_expiry = invitation.expires_at
     csv_path = tmp_path / "agents.csv"
     csv_path.write_text(f"email\n{invitation.email}\n", encoding="utf-8")
@@ -135,11 +136,11 @@ def test_import_renew_expired_invitation(tmp_path, corpus_group, state):
         assert "expired invitation (use --renew-expired)" in run_import(apply=True)
         assert "would renew expired invitation" in run_import(renew_expired=True)
         assert invitation.expires_at == original_expiry
-        assert invitation.group == former_group
+        assert list(invitation.groups.all()) == [former_group]
 
         assert "renewed expired invitation" in run_import(apply=True, renew_expired=True)
         assert invitation.expires_at >= now + timedelta(days=30)
-        assert invitation.group == corpus_group
+        assert list(invitation.groups.all()) == [corpus_group]
         assert invitation.challenge_expires_at is None
         assert invitation.challenge_digest == ""
         assert invitation.attempts == 0
@@ -147,7 +148,27 @@ def test_import_renew_expired_invitation(tmp_path, corpus_group, state):
         expected = "used invitation" if state == "used" else "existing invitation"
         assert expected in run_import(apply=True, renew_expired=True)
         assert invitation.expires_at == original_expiry
-        assert invitation.group == former_group
+        assert list(invitation.groups.all()) == [former_group]
+
+
+def test_import_cli_supports_multiple_groups(tmp_path, corpus_group):
+    """CLI --group can be repeated to attach multiple corpus groups to each invitation."""
+    second_group = Group.objects.create(name="Corpus MATTE")
+    MinistryGrant.objects.create(group=second_group, ministry="matte")
+    csv_path = tmp_path / "agents.csv"
+    csv_path.write_text("email\nmulti@example.org\n", encoding="utf-8")
+
+    call_command(
+        "import_rh_invitations",
+        csv_path,
+        "--group",
+        corpus_group.name,
+        "--group",
+        second_group.name,
+        "--apply",
+    )
+    invitation = AssistantRHInvitation.objects.get(email="multi@example.org")
+    assert set(invitation.groups.all()) == {corpus_group, second_group}
 
 
 def start_invitation(invite, rf, client):
@@ -238,7 +259,7 @@ def test_confirmation_checks_browser_csrf_and_replay(invite, oidc_callback):
     assert invite.accepted_at
     user = User.objects.get(sub="new-proconnect-sub")
     assert user.assistant_rh_admitted and not user.has_usable_password()
-    assert list(user.groups.all()) == [invite.group]
+    assert list(user.groups.all()) == list(invite.groups.all())
     assert client.post(url, {"code": code}, HTTP_X_CSRFTOKEN=csrf).url == resume
     assert User.objects.filter(email=invite.email).count() == 1
     assert oidc_callback(client, "second-state").url == "/"
@@ -280,12 +301,35 @@ def test_confirmation_rejects_invalid_activation(invite, rf, client, blocker):
     elif blocker == "existing_local":
         UserFactory(admin_email=invite.email.upper())
     else:
-        MinistryGrant.objects.filter(group=invite.group).delete()
+        MinistryGrant.objects.filter(group__in=invite.groups.all()).delete()
 
     assert not invitations.confirm(pending, code, create_user)
     assert not User.objects.filter(sub="new-proconnect-sub").exists()
     invite.refresh_from_db()
     assert invite.accepted_at is None
+
+
+def test_confirmation_grants_all_assigned_groups_and_rejects_partial_ineligibility(
+    invite, rf, client
+):
+    """Redeeming a multi-group invitation assigns all groups, or rejects if any becomes invalid."""
+    second_group = Group.objects.create(name="Corpus MATTE")
+    MinistryGrant.objects.create(group=second_group, ministry="matte")
+    invite.groups.add(second_group)
+
+    code = start_invitation(invite, rf, client)
+    pending = client.session[invitations.SESSION_KEY]
+    create_user = OIDCAuthenticationBackend().create_oidc_user
+
+    # Adding a Django permission to one of the assigned groups blocks redemption.
+    second_group.permissions.add(Permission.objects.first())
+    assert not invitations.confirm(pending, code, create_user)
+    assert not User.objects.filter(sub="new-proconnect-sub").exists()
+
+    second_group.permissions.clear()
+    assert invitations.confirm(pending, code, create_user)
+    user = User.objects.get(sub="new-proconnect-sub")
+    assert set(user.groups.all()) == set(invite.groups.all())
 
 
 def test_one_email_per_challenge_window(invite, rf, client):

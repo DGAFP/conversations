@@ -1,15 +1,30 @@
 """Admin classes and registrations for core app."""
 
+import io
+import logging
+import secrets
+
+from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.auth import admin as auth_admin
 from django.contrib.auth.models import Group
+from django.core.cache import cache
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.shortcuts import redirect, render
+from django.urls import path, reverse
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.utils.translation import gettext_lazy as _
 
 from solo.admin import SingletonModelAdmin
 
+from core.authentication import invitations
+
 from . import models
+
+logger = logging.getLogger(__name__)
 
 
 @admin.register(models.User)
@@ -294,3 +309,410 @@ class MinistryGrantAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return self.has_module_permission(request)
+
+
+class InvitationStatusFilter(admin.SimpleListFilter):
+    """Filter Assistant RH invitations by lifecycle status."""
+
+    title = _("status")
+    parameter_name = "status"
+
+    def lookups(self, request, model_admin):
+        """Return selectable lifecycle statuses."""
+        return (
+            ("pending", _("Pending")),
+            ("accepted", _("Accepted")),
+            ("expired", _("Expired")),
+        )
+
+    def queryset(self, request, queryset):
+        """Filter the queryset for the selected status."""
+        now = timezone.now()
+        value = self.value()
+        if value == "pending":
+            return queryset.filter(accepted_at__isnull=True, expires_at__gt=now)
+        if value == "accepted":
+            return queryset.filter(accepted_at__isnull=False)
+        if value == "expired":
+            return queryset.filter(accepted_at__isnull=True, expires_at__lte=now)
+        return queryset
+
+
+PREVIEW_STATUS_LABELS = {
+    "would import": _("Would import"),
+    "would renew expired invitation": _("Would renew expired invitation"),
+    "existing invitation": _("Already active (skipped)"),
+    "used invitation": _("Already used (skipped)"),
+    "expired invitation (use --renew-expired)": _("Expired (enable renewal to extend)"),
+    "existing account, manual review": _("Existing account (manual review)"),
+}
+
+
+def _display_csv_status(raw_status):
+    """Translate raw import status codes into admin preview labels."""
+    if raw_status.startswith("duplicate of line "):
+        line_num = raw_status.removeprefix("duplicate of line ")
+        return _("Duplicate of line %(line)s") % {"line": line_num}
+    return PREVIEW_STATUS_LABELS.get(raw_status, raw_status)
+
+
+class EligibleGroupsField(forms.ModelMultipleChoiceField):
+    """Multi-select checkbox field displaying each eligible group's corpus grants."""
+
+    widget = forms.CheckboxSelectMultiple
+
+    def label_from_instance(self, obj):
+        """Return the group name annotated with its granted RH corpus names."""
+        return invitations.format_group_with_grants(obj)
+
+
+class AssistantRHInvitationAdminForm(forms.ModelForm):
+    """Admin form enforcing corpus group eligibility and email normalization."""
+
+    groups = EligibleGroupsField(
+        queryset=Group.objects.none(),
+        label=_("Corpus groups"),
+        required=True,
+    )
+
+    class Meta:
+        """Bind form to AssistantRHInvitation editable fields only."""
+
+        model = models.AssistantRHInvitation
+        fields = ("email", "groups", "expires_at")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        groups_field = self.fields.get("groups")
+        if groups_field is not None:
+            groups_field.queryset = invitations.eligible_groups_with_grants()
+        if not self.instance.pk and not self.initial.get("expires_at"):
+            self.initial["expires_at"] = timezone.now() + invitations.INVITATION_LIFETIME
+
+    def clean_email(self):
+        """Normalize the address and keep existing accounts on the manual path."""
+        email = invitations.normalize_email(self.cleaned_data["email"])
+        if invitations.has_account(email):
+            raise forms.ValidationError(
+                _("An account already exists for this email address; admit it manually.")
+            )
+        return email
+
+    def clean_groups(self):
+        """Require eligible RH corpus groups without Django permissions."""
+        groups = self.cleaned_data.get("groups")
+        if not groups:
+            raise forms.ValidationError(
+                _("Select at least one group with RH corpus grants and no Django permissions.")
+            )
+        selected_ids = list(groups.values_list("pk", flat=True))
+        if invitations.eligible_groups().filter(pk__in=selected_ids).count() != len(selected_ids):
+            raise forms.ValidationError(
+                _("Select groups with RH corpus grants and no Django permissions.")
+            )
+        return groups
+
+
+class AssistantRHInvitationImportForm(forms.Form):
+    """Upload form for previewing a CSV of Assistant RH invitations."""
+
+    groups = EligibleGroupsField(
+        queryset=Group.objects.none(),
+        label=_("Corpus groups"),
+        required=True,
+    )
+    csv_file = forms.FileField(
+        label=_("CSV file"),
+        help_text=_("UTF-8 CSV with a single column named email (comma or semicolon separated)."),
+    )
+    renew_expired = forms.BooleanField(
+        required=False,
+        label=_("Renew expired, unused invitations (+30 days)"),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["groups"].queryset = invitations.eligible_groups_with_grants()
+        self.parsed_emails = {}
+
+    def clean_csv_file(self):
+        """Validate file size, UTF-8 encoding, and single-column email rows."""
+        uploaded = self.cleaned_data["csv_file"]
+        if uploaded.size > invitations.MAX_CSV_SIZE_BYTES:
+            raise forms.ValidationError(_("CSV file exceeds the 1 MiB limit."))
+        try:
+            text = uploaded.read().decode("utf-8-sig")
+            emails = invitations.parse_invitation_csv(
+                io.StringIO(text, newline=""),
+                allow_semicolon=True,
+                max_rows=invitations.MAX_CSV_ROWS,
+            )
+        except (UnicodeError, invitations.CSVImportError) as exc:
+            raise forms.ValidationError(str(exc)) from exc
+        if not emails:
+            raise forms.ValidationError(_("The CSV file contains no email rows."))
+        self.parsed_emails = emails
+        return uploaded
+
+
+@admin.register(models.AssistantRHInvitation)
+class AssistantRHInvitationAdmin(admin.ModelAdmin):
+    """Manage single and CSV-imported Assistant RH invitations."""
+
+    PREVIEW_CACHE_PREFIX = "assistant_rh_invitation_csv_preview"
+    PREVIEW_CACHE_TIMEOUT = 60 * 15
+    PREVIEW_DISPLAY_LIMIT = 500
+
+    form = AssistantRHInvitationAdminForm
+    change_list_template = "admin/core/assistantrhinvitation/change_list.html"
+    list_display = (
+        "email",
+        "groups_display",
+        "status_label",
+        "expires_at",
+        "accepted_at",
+        "created_at",
+    )
+    list_filter = ("groups", InvitationStatusFilter)
+    search_fields = ("email",)
+    ordering = ("-created_at",)
+    fields = (
+        "email",
+        "groups",
+        "expires_at",
+        "accepted_at",
+        "challenge_expires_at",
+        "attempts",
+        "created_at",
+        "updated_at",
+    )
+    readonly_fields = (
+        "accepted_at",
+        "challenge_expires_at",
+        "attempts",
+        "created_at",
+        "updated_at",
+    )
+    actions = ("renew_expired_invitations",)
+
+    def get_queryset(self, request):
+        """Prefetch invitation groups and their corpus grants for list rendering."""
+        return super().get_queryset(request).prefetch_related("groups__assistant_rh_grants")
+
+    def has_module_permission(self, request):
+        """Restrict invitation management to active superusers."""
+        return request.user.is_active and request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        """Restrict invitation viewing to active superusers."""
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        """Restrict invitation creation and CSV import to active superusers."""
+        return self.has_module_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        """Restrict invitation edits to active superusers and unredeemed invitations."""
+        if not self.has_module_permission(request):
+            return False
+        if obj is not None and obj.accepted_at is not None:
+            return False
+        return True
+
+    def has_delete_permission(self, request, obj=None):
+        """Restrict invitation deletion to active superusers."""
+        return self.has_module_permission(request)
+
+    def get_readonly_fields(self, request, obj=None):
+        """Prevent editing invitations that have already been redeemed."""
+        if obj is not None and obj.accepted_at is not None:
+            return ("email", "groups", "expires_at", *self.readonly_fields)
+        return self.readonly_fields
+
+    def save_model(self, request, obj, form, change):
+        """Reset active email confirmation challenges when an invitation email changes."""
+        if change and "email" in form.changed_data:
+            obj.challenge_expires_at = None
+            obj.challenge_digest = ""
+            obj.attempts = 0
+        super().save_model(request, obj, form, change)
+
+    @admin.display(description=_("Groups"))
+    def groups_display(self, obj):
+        """Display assigned corpus groups with their granted ministry corpora."""
+        assigned = sorted(obj.groups.all(), key=lambda group: group.name)
+        return ", ".join(invitations.format_group_with_grants(group) for group in assigned) or "-"
+
+    @admin.display(description=_("Status"))
+    def status_label(self, obj):
+        """Display pending, accepted, or expired state."""
+        if obj.accepted_at is not None:
+            return _("Accepted")
+        if obj.expires_at > timezone.now():
+            return _("Pending")
+        return _("Expired")
+
+    @admin.action(
+        description=_("Renew selected expired, unused invitations (+30 days)"),
+        permissions=["change"],
+    )
+    def renew_expired_invitations(self, request, queryset):
+        """Extend selected expired invitations that belong to eligible corpus groups."""
+        now = timezone.now()
+        eligible_group_ids = set(invitations.eligible_groups().values_list("pk", flat=True))
+        renewed = 0
+        with transaction.atomic():
+            selected = list(queryset.select_for_update().order_by("email"))
+            existing_accounts = invitations.existing_account_emails(
+                [invitation.email for invitation in selected]
+            )
+            for invitation in selected:
+                inv_group_ids = set(invitation.groups.values_list("pk", flat=True))
+                if (
+                    invitation.accepted_at is None
+                    and invitation.expires_at <= now
+                    and invitation.email.strip().lower() not in existing_accounts
+                    and bool(inv_group_ids)
+                    and inv_group_ids.issubset(eligible_group_ids)
+                ):
+                    invitations.renew_expired_invitation(invitation, now=now)
+                    self.log_change(request, invitation, "Renewed expired invitation (+30 days)")
+                    renewed += 1
+        skipped = len(selected) - renewed
+        logger.info(
+            "Assistant RH admin bulk renewal by user %s: renewed=%d skipped=%d",
+            request.user.pk,
+            renewed,
+            skipped,
+        )
+        self.message_user(
+            request,
+            _("Renewed %(renewed)d invitation(s); skipped %(skipped)d.")
+            % {"renewed": renewed, "skipped": skipped},
+            level=messages.SUCCESS if renewed else messages.INFO,
+        )
+
+    def get_urls(self):
+        """Expose the CSV preview and import workflow under the invitation changelist."""
+        custom_urls = [
+            path(
+                "import-csv/",
+                self.admin_site.admin_view(self.import_csv_view),
+                name="core_assistantrhinvitation_import_csv",
+            ),
+        ]
+        return custom_urls + super().get_urls()
+
+    def _preview_cache_key(self, user_id, token):
+        """Scope preview cache entries to the uploading superuser and token."""
+        return f"{self.PREVIEW_CACHE_PREFIX}:{user_id}:{token}"
+
+    def _confirm_csv_import(self, request):
+        """Apply a previously previewed CSV import once."""
+        submitted_token = request.POST.get("preview_token", "").strip()
+        payload = None
+        if submitted_token and submitted_token.isascii() and " " not in submitted_token:
+            cache_key = self._preview_cache_key(request.user.pk, submitted_token)
+            payload = cache.get(cache_key)
+            if payload is not None:
+                cache.delete(cache_key)
+        if (
+            not payload
+            or not submitted_token
+            or not constant_time_compare(payload.get("token", ""), submitted_token)
+        ):
+            messages.error(request, _("Import preview expired. Please upload the CSV again."))
+            return redirect(reverse("admin:core_assistantrhinvitation_import_csv"))
+
+        try:
+            _entries, counts = invitations.import_invitations(
+                payload["emails"],
+                payload["group_ids"],
+                apply=True,
+                renew_expired=bool(payload["renew_expired"]),
+            )
+        except ValidationError as exc:
+            messages.error(request, exc.message)
+            return redirect(reverse("admin:core_assistantrhinvitation_import_csv"))
+
+        logger.info(
+            "Assistant RH CSV import applied by user %s for groups %s: %s",
+            request.user.pk,
+            payload["group_ids"],
+            counts,
+        )
+        messages.success(
+            request,
+            _(
+                "CSV import applied: %(imported)d imported, %(renewed)d renewed, "
+                "%(existing)d existing, %(used)d used, %(expired)d expired skipped, "
+                "%(manual_review)d manual review, %(duplicates)d duplicate rows."
+            )
+            % counts,
+        )
+        return redirect(reverse("admin:core_assistantrhinvitation_changelist"))
+
+    def _preview_csv_import(self, request, context):
+        """Validate an uploaded CSV and render a read-only preview."""
+        form = AssistantRHInvitationImportForm(request.POST, request.FILES)
+        context["form"] = form
+        if not form.is_valid():
+            return render(request, "admin/core/assistantrhinvitation/import_csv.html", context)
+
+        selected_groups = list(form.cleaned_data["groups"].order_by("name"))
+        group_ids = [group.pk for group in selected_groups]
+        renew_expired = bool(form.cleaned_data["renew_expired"])
+        entries, counts = invitations.import_invitations(
+            form.parsed_emails,
+            group_ids,
+            apply=False,
+            renew_expired=renew_expired,
+        )
+        token = secrets.token_urlsafe(32)
+        cache_key = self._preview_cache_key(request.user.pk, token)
+        cache.set(
+            cache_key,
+            {
+                "token": token,
+                "group_ids": group_ids,
+                "renew_expired": renew_expired,
+                "emails": form.parsed_emails,
+            },
+            timeout=self.PREVIEW_CACHE_TIMEOUT,
+        )
+        preview_rows = [
+            {**entry, "display_status": _display_csv_status(entry["status"])}
+            for entry in entries[: self.PREVIEW_DISPLAY_LIMIT]
+        ]
+        context.update(
+            {
+                "preview_token": token,
+                "preview_groups": [
+                    invitations.format_group_with_grants(group) for group in selected_groups
+                ],
+                "preview_renew_expired": renew_expired,
+                "preview_counts": counts,
+                "preview_rows": preview_rows,
+                "preview_truncated": len(entries) > self.PREVIEW_DISPLAY_LIMIT,
+                "preview_total_rows": len(entries),
+            }
+        )
+        return render(request, "admin/core/assistantrhinvitation/import_csv.html", context)
+
+    def import_csv_view(self, request):
+        """Handle CSV upload preview and one-time confirmation in Django admin."""
+        if not self.has_add_permission(request):
+            raise PermissionDenied
+
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.opts,
+            "title": _("Import Assistant RH invitations from CSV"),
+            "form": AssistantRHInvitationImportForm(),
+        }
+        if request.method == "POST":
+            if request.POST.get("action") == "confirm":
+                return self._confirm_csv_import(request)
+            return self._preview_csv_import(request, context)
+
+        return render(request, "admin/core/assistantrhinvitation/import_csv.html", context)
