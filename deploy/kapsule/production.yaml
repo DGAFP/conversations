@@ -18,6 +18,7 @@ backend:
     DB_NAME: conversations
     DB_USER: conversations_app
     ASSISTANT_RH_ENABLED: "true"
+    ASSISTANT_RH_INVITATIONS_ENABLED: "true"
     ASSISTANT_RH_LOCAL_LOGIN_ENABLED: "true"
     ASSISTANT_RH_LOCAL_LOGIN_IS_DEFAULT: "false"
     ASSISTANT_RH_OIDC_ENABLED: "true"
@@ -157,6 +158,15 @@ ingress:
     enabled: true
     secretName: conversations-tls
 ingressAdmin:
-  enabled: false
+  enabled: true
+  className: traefik
+  host: assistant-rh.beta.gouv.fr
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: 'true'
+    traefik.ingress.kubernetes.io/router.middlewares: conversations-admin-ip-allowlist@kubernetescrd
+  tls:
+    enabled: true
+    secretName: conversations-tls
 ingressMedia:
   enabled: false
