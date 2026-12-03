@@ -99,12 +99,13 @@ migration de la base staging pour exécuter, dans cet ordre :
 
 ```sh
 python manage.py migrate core 0017 --plan
-python manage.py migrate core 0017 --no-input
+python manage.py migrate core 0018 --plan
+python manage.py migrate core 0018 --no-input
 python manage.py migrate --check --no-input
 ```
 
-Vérifier que le plan correspond à la migration d'invitation avant de
-l'appliquer. Attendre que le dernier contrôle réussisse avant de laisser Flux
+Vérifier que le plan correspond aux migrations d'invitation avant de les
+appliquer. Attendre que le dernier contrôle réussisse avant de laisser Flux
 réconcilier la livraison.
 
 Pour un pilote, synchroniser le secret Scaleway TEM préparé dans
@@ -125,20 +126,26 @@ création ou rotation de la clé, relancer `sync-tem.py --apply` puis redémarre
 les workloads `conversations-backend`. En intégration, utiliser des identités et
 des boîtes de test contrôlées pour la recette.
 
-Le fichier est en UTF-8 avec une seule colonne `email`. Le groupe Django
-doit posséder des `MinistryGrant` et être dépourvu de permissions Django.
-Traiter le CSV depuis un environnement d'administration autorisé.
+Le fichier est en UTF-8 avec une seule colonne `email`. Chaque groupe Django
+sélectionné doit posséder des `MinistryGrant` et être dépourvu de permissions
+Django (`--group` est répétable pour attribuer plusieurs groupes). Traiter le
+CSV depuis un environnement d'administration autorisé.
 
 ```sh
 python manage.py import_rh_invitations agents.csv --group "Corpus MASA"
 python manage.py import_rh_invitations agents.csv --group "Corpus MASA" --apply
 ```
 
+En alternative, les super-utilisateurs peuvent gérer les invitations (y compris
+le choix d'un ou plusieurs groupes de corpus) et importer un CSV (séparateur `,`
+ou `;`, prévisualisation puis confirmation) directement depuis `/admin/` dans la
+section *Assistant RH invitations*.
+
 La première commande affiche une prévisualisation par numéro de ligne. Les
 nouvelles invitations expirent après 30 jours. Pour renouveler une invitation
 expirée et inutilisée, ajouter `--renew-expired` à la prévisualisation, puis
 relancer avec les deux options `--renew-expired --apply`. Le renouvellement
-attribue le groupe fourni, prolonge l'invitation de 30 jours à compter du
+attribue les groupes fournis, prolonge l'invitation de 30 jours à compter du
 réimport et invalide les anciens codes. Les invitations en cours ou utilisées
 sont conservées.
 

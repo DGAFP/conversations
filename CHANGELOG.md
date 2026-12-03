@@ -8,6 +8,7 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- Add Django admin multi-group management and CSV import for RH invitations.
 - Update the homepage feedback form link to the Assistant RH Grist form.
 - Update the homepage Tchap feedback link to the Assistant RH support room.
 - Enable RH invitations and IP-restricted admin ingress in production.
