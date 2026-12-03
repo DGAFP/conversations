@@ -46,7 +46,7 @@ export const Feedback = (_props: { buttonProps?: Partial<ButtonProps> }) => {
             style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
           >
             <FeedbackButton
-              href="https://formulaire.beta.numerique.gouv.fr/r/assistant"
+              href="https://grist.numerique.gouv.fr/o/assistantrhinterne/forms/wvd1YdBDrLaSrMfwn3wiqU/26"
               icon={<FormIcon />}
               title={t('Give a quick opinion')}
               description={t(

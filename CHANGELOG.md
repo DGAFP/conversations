@@ -8,6 +8,7 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- Update the homepage feedback form link to the Assistant RH Grist form.
 - Update the homepage Tchap feedback link to the Assistant RH support room.
 - Enable RH invitations and IP-restricted admin ingress in production.
 - Update minimatch to 11.0.7 to clear the frontend Trivy scan.
