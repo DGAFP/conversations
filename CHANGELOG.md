@@ -8,6 +8,7 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- Update dompurify to 3.5.0 to clear the frontend Trivy scan.
 - Add Django admin multi-group management and CSV import for RH invitations.
 - Update the homepage feedback form link to the Assistant RH Grist form.
 - Update the homepage Tchap feedback link to the Assistant RH support room.

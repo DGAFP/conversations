@@ -53,7 +53,7 @@
     "styled-components": "6.6.0",
     "use-debounce": "10.1.1",
     "zustand": "5.0.16",
-    "dompurify": "^3.4.17"
+    "dompurify": "^3.5.0"
   },
   "devDependencies": {
     "@tanstack/react-query-devtools": "5.105.1",
