@@ -70,7 +70,6 @@ export const LeftPanel = () => {
           >
             <OnboardingButton />
             <SettingsButton />
-            <BugFeedbackLink />
           </Box>
         </Box>
       )}
@@ -129,7 +128,7 @@ export const LeftPanel = () => {
                 <Box $direction="row" $gap={spacingsTokens.sm} $align="center">
                   <OnboardingButton />
                   <SettingsButton />
-                  <BugFeedbackLink />
+                  <BugFeedbackLink iconOnly />
                 </Box>
                 <Box
                   $direction="row"

@@ -14,7 +14,11 @@ import { useConfig } from '@/core/config';
 export const FEEDBACK_FORM_URL =
   'https://grist.numerique.gouv.fr/o/assistantrhinterne/forms/wvd1YdBDrLaSrMfwn3wiqU/26';
 
-export const BugFeedbackLink = () => {
+export const BugFeedbackLink = ({
+  iconOnly = false,
+}: {
+  iconOnly?: boolean;
+}) => {
   const { t } = useTranslation();
   const { data: config } = useConfig();
 
@@ -28,11 +32,12 @@ export const BugFeedbackLink = () => {
       href={FEEDBACK_FORM_URL}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={t('Report a bug')}
+      title={t('Report a bug')}
+      aria-label={t('Report a bug (open in new tab)')}
       $direction="row"
       $align="center"
       $gap="4px"
-      $padding={{ horizontal: 'xs', vertical: '2xs' }}
+      $padding={{ horizontal: iconOnly ? '2xs' : 'xs', vertical: '2xs' }}
       $radius="4px"
       $css={`
         color: var(--c--contextuals--content--semantic--neutral--secondary);
@@ -56,9 +61,8 @@ export const BugFeedbackLink = () => {
         iconName="bug_report"
         $size="18px"
         $color="var(--c--contextuals--content--semantic--neutral--tertiary)"
-        aria-hidden
       />
-      <span>{t('Report a bug')}</span>
+      {!iconOnly && <span>{t('Report a bug')}</span>}
     </Box>
   );
 };
