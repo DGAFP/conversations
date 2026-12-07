@@ -8,7 +8,60 @@ import {
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Box, Text } from '@/components';
+import { Box, Icon, Text } from '@/components';
+import { useConfig } from '@/core/config';
+
+export const FEEDBACK_FORM_URL =
+  'https://grist.numerique.gouv.fr/o/assistantrhinterne/forms/wvd1YdBDrLaSrMfwn3wiqU/26';
+
+export const BugFeedbackLink = () => {
+  const { t } = useTranslation();
+  const { data: config } = useConfig();
+
+  if (!config?.ASSISTANT_RH_ENABLED) {
+    return null;
+  }
+
+  return (
+    <Box
+      as="a"
+      href={FEEDBACK_FORM_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={t('Report a bug')}
+      $direction="row"
+      $align="center"
+      $gap="4px"
+      $padding={{ horizontal: 'xs', vertical: '2xs' }}
+      $radius="4px"
+      $css={`
+        color: var(--c--contextuals--content--semantic--neutral--secondary);
+        text-decoration: none;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        white-space: nowrap;
+        transition: background-color 0.15s ease, color 0.15s ease;
+        &:hover {
+          background-color: var(--c--contextuals--background--semantic--neutral--tertiary-hover);
+          color: var(--c--contextuals--content--semantic--neutral--primary);
+        }
+        &:focus-visible {
+          outline: 2px solid var(--c--globals--colors--brand-400);
+          outline-offset: 2px;
+        }
+      `}
+      className="--docs--button-bug-feedback"
+    >
+      <Icon
+        iconName="bug_report"
+        $size="18px"
+        $color="var(--c--contextuals--content--semantic--neutral--tertiary)"
+        aria-hidden
+      />
+      <span>{t('Report a bug')}</span>
+    </Box>
+  );
+};
 
 export const Feedback = (_props: { buttonProps?: Partial<ButtonProps> }) => {
   const { t } = useTranslation();
@@ -46,7 +99,7 @@ export const Feedback = (_props: { buttonProps?: Partial<ButtonProps> }) => {
             style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
           >
             <FeedbackButton
-              href="https://grist.numerique.gouv.fr/o/assistantrhinterne/forms/wvd1YdBDrLaSrMfwn3wiqU/26"
+              href={FEEDBACK_FORM_URL}
               icon={<FormIcon />}
               title={t('Give a quick opinion')}
               description={t(

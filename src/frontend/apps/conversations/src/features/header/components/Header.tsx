@@ -16,6 +16,7 @@ import { productName } from '@/core';
 import { useCunninghamTheme } from '@/cunningham';
 import { useChatScroll } from '@/features/chat/hooks';
 import { useChatPreferencesStore } from '@/features/chat/stores/useChatPreferencesStore';
+import { BugFeedbackLink } from '@/features/feedback/Feedback';
 import { useResponsiveStore } from '@/stores';
 import { useConversationRouteId } from '@/utils';
 
@@ -115,7 +116,13 @@ export const Header = () => {
         </Box>
       ) : (
         <Box $align="center" $direction="column">
-          <Box $direction="row" $gap="4px" className="selector-header">
+          <Box
+            $direction="row"
+            $align="center"
+            $gap="4px"
+            className="selector-header"
+          >
+            <BugFeedbackLink />
             {showLaGaufre && <LaGaufre />}
             <Suspense fallback={null}>
               <UserInfo />

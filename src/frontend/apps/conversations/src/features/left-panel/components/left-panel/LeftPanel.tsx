@@ -4,6 +4,7 @@ import { createGlobalStyle, css } from 'styled-components';
 import { Box, SeparatedSection } from '@/components';
 import { useCunninghamTheme } from '@/cunningham';
 import { useChatPreferencesStore } from '@/features/chat/stores/useChatPreferencesStore';
+import { BugFeedbackLink } from '@/features/feedback/Feedback';
 import { LaGaufre } from '@/features/header/components/LaGaufre';
 import { OnboardingButton } from '@/features/onboarding';
 import { SettingsButton } from '@/features/settings';
@@ -64,10 +65,12 @@ export const LeftPanel = () => {
           <Box
             $padding={{ all: 'sm' }}
             $direction="row"
+            $align="center"
             $gap={spacingsTokens.xxs}
           >
             <OnboardingButton />
             <SettingsButton />
+            <BugFeedbackLink />
           </Box>
         </Box>
       )}
@@ -126,6 +129,7 @@ export const LeftPanel = () => {
                 <Box $direction="row" $gap={spacingsTokens.sm} $align="center">
                   <OnboardingButton />
                   <SettingsButton />
+                  <BugFeedbackLink />
                 </Box>
                 <Box
                   $direction="row"

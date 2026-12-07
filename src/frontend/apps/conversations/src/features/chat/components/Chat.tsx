@@ -152,9 +152,12 @@ export const Chat = ({
       const pinnedHrid = conversationId
         ? conversationMinistry && `assistant-rh-${conversationMinistry}`
         : selectedModelHrid;
+      const defaultModel =
+        llmConfig.models.find((candidate) => candidate.is_default) ??
+        llmConfig.models[0];
       const model =
         llmConfig.models.find((candidate) => candidate.hrid === pinnedHrid) ??
-        (!conversationId ? llmConfig.models[0] : undefined);
+        (!conversationId ? defaultModel : undefined);
       if (model?.hrid !== selectedModel?.hrid) {
         setSelectedModel(model ?? null);
       }
