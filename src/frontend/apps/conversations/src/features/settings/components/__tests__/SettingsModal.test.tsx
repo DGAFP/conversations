@@ -43,7 +43,9 @@ vi.mock('@/core/api/useUserUpdate', () => ({
 const mockFeatureEnabled = vi.fn();
 const mockConfig = vi.fn();
 vi.mock('@/core/config', () => ({
-  useConfig: () => ({ data: mockConfig() as Record<string, unknown> | undefined }),
+  useConfig: () => ({
+    data: mockConfig() as Record<string, unknown> | undefined,
+  }),
   useFeatureEnabled: (key: string) => mockFeatureEnabled(key) as boolean,
 }));
 
@@ -94,7 +96,9 @@ describe('SettingsModal connectors tab', () => {
   });
 
   it('shows smart web search when web-search flag is on outside Assistant RH', () => {
-    mockFeatureEnabled.mockImplementation((key: string) => key === 'web-search');
+    mockFeatureEnabled.mockImplementation(
+      (key: string) => key === 'web-search',
+    );
     renderModal();
     expect(
       within(screen.getByTestId('tab-connectors')).getByLabelText(

@@ -7,7 +7,9 @@ import { BugFeedbackLink, FEEDBACK_FORM_URL, Feedback } from '../Feedback';
 
 const mockConfig = vi.fn();
 vi.mock('@/core/config', () => ({
-  useConfig: () => ({ data: mockConfig() as Record<string, unknown> | undefined }),
+  useConfig: () => ({
+    data: mockConfig() as Record<string, unknown> | undefined,
+  }),
 }));
 
 beforeEach(() => {
