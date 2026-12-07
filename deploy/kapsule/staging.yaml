@@ -66,7 +66,7 @@ backend:
     PGCONNECT_TIMEOUT: "5"
     PGSSLMODE: verify-ca
     PGSSLROOTCERT: /etc/scaleway-ca/postgres.pem
-    LLM_DEFAULT_MODEL_HRID: assistant-rh-matte
+    LLM_DEFAULT_MODEL_HRID: assistant-rh-mi
     LLM_CONFIGURATION_FILE_PATH: /etc/conversations-llm/config.json
   extraVolumes:
     - name: identity

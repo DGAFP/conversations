@@ -11,7 +11,7 @@ import {
   ToggleSwitch,
 } from '@/components';
 import { useUserUpdate } from '@/core/api/useUserUpdate';
-import { useFeatureEnabled } from '@/core/config';
+import { useConfig, useFeatureEnabled } from '@/core/config';
 import { useAuthQuery } from '@/features/auth/api';
 import { useChatPreferencesStore } from '@/features/chat/stores/useChatPreferencesStore';
 import { useResponsiveStore } from '@/stores/useResponsiveStore';
@@ -28,7 +28,12 @@ export const SettingsModal = ({ onClose, isOpen }: SettingsModalProps) => {
   const { isMobile } = useResponsiveStore();
   const { data: user } = useAuthQuery();
   const { mutateAsync: updateUser, isPending } = useUserUpdate();
-  const isDatagouvConnectorEnabled = useFeatureEnabled('datagouv-connector');
+  const { data: config } = useConfig();
+  const isAssistantRh = Boolean(config?.ASSISTANT_RH_ENABLED);
+  const isWebSearchEnabled = useFeatureEnabled('web-search') && !isAssistantRh;
+  const isDatagouvConnectorEnabled =
+    useFeatureEnabled('datagouv-connector') && !isAssistantRh;
+  const hasAnyConnector = isWebSearchEnabled || isDatagouvConnectorEnabled;
   const themeModePreference = useChatPreferencesStore(
     (state) => state.themeModePreference,
   );
@@ -200,16 +205,18 @@ export const SettingsModal = ({ onClose, isOpen }: SettingsModalProps) => {
           )}
         </Text>
 
-        <SettingsToggleRow
-          title={t('Smart web search')}
-          description={t(
-            'The assistant automatically decides when to search the web. If you turn this off, it won’t go online unless you click “Research on the web.”',
-          )}
-          checked={user?.allow_smart_web_search ?? false}
-          disabled={isPending}
-          onToggle={() => void handleToggleChange('allow_smart_web_search')}
-          aria-label={t('Automatic web search')}
-        />
+        {isWebSearchEnabled && (
+          <SettingsToggleRow
+            title={t('Smart web search')}
+            description={t(
+              'The assistant automatically decides when to search the web. If you turn this off, it won’t go online unless you click “Research on the web.”',
+            )}
+            checked={user?.allow_smart_web_search ?? false}
+            disabled={isPending}
+            onToggle={() => void handleToggleChange('allow_smart_web_search')}
+            aria-label={t('Automatic web search')}
+          />
+        )}
 
         {isDatagouvConnectorEnabled && (
           <SettingsToggleRow
@@ -234,12 +241,16 @@ export const SettingsModal = ({ onClose, isOpen }: SettingsModalProps) => {
       title: t('General'),
       content: generalSettings(),
     },
-    {
-      id: 'connectors',
-      label: t('Connectors'),
-      title: t('Connectors'),
-      content: connectorsSettings(),
-    },
+    ...(hasAnyConnector
+      ? [
+          {
+            id: 'connectors',
+            label: t('Connectors'),
+            title: t('Connectors'),
+            content: connectorsSettings(),
+          },
+        ]
+      : []),
   ];
 
   const tabModalProps = {

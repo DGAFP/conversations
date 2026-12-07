@@ -41,7 +41,11 @@ vi.mock('@/core/api/useUserUpdate', () => ({
 }));
 
 const mockFeatureEnabled = vi.fn();
+const mockConfig = vi.fn();
 vi.mock('@/core/config', () => ({
+  useConfig: () => ({
+    data: mockConfig() as Record<string, unknown> | undefined,
+  }),
   useFeatureEnabled: (key: string) => mockFeatureEnabled(key) as boolean,
 }));
 
@@ -58,6 +62,7 @@ const user: User = {
 beforeEach(() => {
   vi.clearAllMocks();
   mockUser.mockReturnValue(user);
+  mockConfig.mockReturnValue({ ASSISTANT_RH_ENABLED: false });
   mockFeatureEnabled.mockReturnValue(false);
 });
 
@@ -72,16 +77,37 @@ const renderModal = () =>
   render(<SettingsModal isOpen onClose={vi.fn()} />, { wrapper: Wrapper });
 
 describe('SettingsModal connectors tab', () => {
-  it('hides the data.gouv row when the feature flag is off', () => {
+  it('hides the connectors tab when all connector flags are off', () => {
     renderModal();
+    expect(screen.queryByTestId('tab-connectors')).not.toBeInTheDocument();
     expect(
       screen.queryByLabelText('DataGouv connector'),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('Automatic web search'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('hides connectors in Assistant RH mode even if flags are on', () => {
+    mockConfig.mockReturnValue({ ASSISTANT_RH_ENABLED: true });
+    mockFeatureEnabled.mockReturnValue(true);
+    renderModal();
+    expect(screen.queryByTestId('tab-connectors')).not.toBeInTheDocument();
+  });
+
+  it('shows smart web search when web-search flag is on outside Assistant RH', () => {
+    mockFeatureEnabled.mockImplementation(
+      (key: string) => key === 'web-search',
+    );
+    renderModal();
     expect(
       within(screen.getByTestId('tab-connectors')).getByLabelText(
         'Automatic web search',
       ),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('DataGouv connector'),
+    ).not.toBeInTheDocument();
   });
 
   it('shows the data.gouv row reflecting the user opt-in when the flag is on', () => {
