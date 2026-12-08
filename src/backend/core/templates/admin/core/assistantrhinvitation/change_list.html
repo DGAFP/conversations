@@ -2,6 +2,13 @@
 {% load i18n %}
 
 {% block object-tools-items %}
+  {% if user.is_superuser %}
+    <li>
+      <a href="{% url 'admin:core_assistantrhinvitation_reporting' %}">
+        {% translate "Reporting & Export Grist" %}
+      </a>
+    </li>
+  {% endif %}
   {% if has_add_permission %}
     <li>
       <a href="{% url 'admin:core_assistantrhinvitation_import_csv' %}" class="addlink">

@@ -109,6 +109,34 @@ def sign_assertion(user_id, session_key, ministry=None):
     )
 
 
+def sign_admin_assertion(user, scope="reporting_admin"):
+    """Sign a short-lived admin delegation JWT for an active superuser."""
+    if (
+        not settings.ASSISTANT_RH_ENABLED
+        or user is None
+        or not getattr(user, "is_active", False)
+        or not getattr(user, "is_superuser", False)
+    ):
+        raise PermissionDenied("Accès administrateur requis.")
+    key, _audit_key = _delegation_keys()
+    if not settings.ASSISTANT_RH_DELEGATION_ISSUER or not settings.ASSISTANT_RH_SIGNING_KID:
+        raise ImproperlyConfigured("Assistant RH delegation issuer and kid are required.")
+    now = int(time.time())
+    claims = {
+        "iss": settings.ASSISTANT_RH_DELEGATION_ISSUER,
+        "aud": settings.ASSISTANT_RH_API_AUDIENCE,
+        "sub": str(user.pk),
+        "models": [],
+        "scopes": [scope],
+        "iat": now,
+        "exp": now + 60,
+        "jti": secrets.token_urlsafe(24),
+    }
+    return jwt.encode(
+        claims, key, algorithm="EdDSA", headers={"kid": settings.ASSISTANT_RH_SIGNING_KID}
+    )
+
+
 class DelegationAuth(httpx.Auth):
     """httpx invokes auth again on each send; OpenAI automatic retries are disabled."""
 

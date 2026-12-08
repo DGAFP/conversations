@@ -116,7 +116,7 @@ jobs:
         run: |
           codespell \
             --skip="./docs/assistant-rh/identity.md,./src/backend/core/templates/assistant_rh/login.html" \
-            --ignore-words-list="connexion,adresse,invalide"
+            --ignore-words-list="connexion,adresse,invalide,raison,raisons,groupe"
 
   lint-back:
     runs-on: ubuntu-latest
