@@ -8,6 +8,7 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- ✨(admin) add Grist questions sync toggle and unified Excel export.
 - Update dompurify to 3.5.0 to clear the frontend Trivy scan.
 - Add Django admin multi-group management and CSV import for RH invitations.
 - Update the homepage feedback form link to the Assistant RH Grist form.

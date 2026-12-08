@@ -1,0 +1,100 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate "Home" %}</a>
+  &rsaquo; <a href="{% url 'admin:core_assistantrhinvitation_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; {% translate "Reporting & Export Grist" %}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  {% if api_error %}
+    <p class="errornote">{{ api_error }}</p>
+  {% endif %}
+
+  <fieldset class="module aligned">
+    <h2>{% translate "Synchronisation Grist — Table Questions (2A)" %}</h2>
+    <p class="help">
+      {% translate "La synchronisation des feedbacks (table Feedbacks) demeure toujours active. Ce réglage permet uniquement d’activer ou de désactiver la réplication automatique de toutes les questions (avec et sans feedback) dans la table Grist Questions." %}
+    </p>
+    {% if reporting_settings %}
+      <div class="form-row">
+        <div>
+          <label>{% translate "État actuel :" %}</label>
+          <strong>
+            {% if reporting_settings.grist_questions_sync_enabled %}
+              {% translate "Activée" %}
+            {% else %}
+              {% translate "Désactivée" %}
+            {% endif %}
+          </strong>
+          {% if reporting_settings.updated_at %}
+            <span class="help">({% translate "Dernière mise à jour :" %} {{ reporting_settings.updated_at }})</span>
+          {% endif %}
+        </div>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="toggle_questions_sync">
+        {% if reporting_settings.grist_questions_sync_enabled %}
+          <input type="hidden" name="enabled" value="false">
+          <div class="submit-row">
+            <input type="submit" value="{% translate 'Désactiver la synchro Questions (2A)' %}">
+          </div>
+        {% else %}
+          <input type="hidden" name="enabled" value="true">
+          <div class="submit-row">
+            <input type="submit" value="{% translate 'Activer la synchro Questions (2A)' %}" class="default">
+          </div>
+        {% endif %}
+      </form>
+    {% endif %}
+  </fieldset>
+
+  <fieldset class="module aligned">
+    <h2>{% translate "Export Excel unifié — Toutes les questions (2B)" %}</h2>
+    <p class="help">
+      {% translate "Télécharge un classeur Excel (.xlsx) contenant toutes les questions posées (avec et sans feedback associé) sur le périmètre sélectionné." %}
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="export_xlsx">
+      <div class="form-row">
+        <div>
+          <label for="id_since">{% translate "Date de début (comprise) :" %}</label>
+          <input type="date" id="id_since" name="since" value="{{ export_since }}">
+        </div>
+      </div>
+      <div class="form-row">
+        <div>
+          <label for="id_until">{% translate "Date de fin (comprise) :" %}</label>
+          <input type="date" id="id_until" name="until" value="{{ export_until }}">
+        </div>
+      </div>
+      <div class="form-row">
+        <div>
+          <label for="id_ministry">{% translate "Ministère :" %}</label>
+          <select id="id_ministry" name="ministry">
+            <option value="">{% translate "Tous les ministères" %}</option>
+            {% for value, label in ministry_choices %}
+              <option value="{{ value }}"{% if export_ministry == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="submit-row">
+        <input type="submit" value="{% translate 'Télécharger l’export Excel (.xlsx)' %}" class="default">
+        <a href="{% url 'admin:core_assistantrhinvitation_changelist' %}" class="closelink">{% translate "Retour" %}</a>
+      </div>
+    </form>
+  </fieldset>
+</div>
+{% endblock %}

@@ -3,6 +3,7 @@
 import io
 import logging
 import secrets
+from datetime import date
 
 from django import forms
 from django.conf import settings
@@ -10,16 +11,19 @@ from django.contrib import admin, messages
 from django.contrib.auth import admin as auth_admin
 from django.contrib.auth.models import Group
 from django.core.cache import cache
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied, ValidationError
 from django.db import transaction
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.utils.translation import gettext_lazy as _
 
+from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from solo.admin import SingletonModelAdmin
 
+from core import assistant_rh, assistant_rh_reporting
 from core.authentication import invitations
 
 from . import models
@@ -593,12 +597,17 @@ class AssistantRHInvitationAdmin(admin.ModelAdmin):
         )
 
     def get_urls(self):
-        """Expose the CSV preview and import workflow under the invitation changelist."""
+        """Expose the CSV preview/import and reporting controls under the invitation changelist."""
         custom_urls = [
             path(
                 "import-csv/",
                 self.admin_site.admin_view(self.import_csv_view),
                 name="core_assistantrhinvitation_import_csv",
+            ),
+            path(
+                "reporting/",
+                self.admin_site.admin_view(self.reporting_view),
+                name="core_assistantrhinvitation_reporting",
             ),
         ]
         return custom_urls + super().get_urls()
@@ -716,3 +725,128 @@ class AssistantRHInvitationAdmin(admin.ModelAdmin):
             return self._preview_csv_import(request, context)
 
         return render(request, "admin/core/assistantrhinvitation/import_csv.html", context)
+
+    def _parse_export_filters(self, request):
+        raw_since = (request.POST.get("since") or "").strip()
+        raw_until = (request.POST.get("until") or "").strip()
+        raw_ministry = (request.POST.get("ministry") or "").strip().lower()
+        since_date = None
+        until_date = None
+        if raw_since:
+            try:
+                since_date = date.fromisoformat(raw_since)
+            except ValueError as exc:
+                raise ValidationError(_("Date de début invalide (AAAA-MM-JJ attendu).")) from exc
+        if raw_until:
+            try:
+                until_date = date.fromisoformat(raw_until)
+            except ValueError as exc:
+                raise ValidationError(_("Date de fin invalide (AAAA-MM-JJ attendu).")) from exc
+        if since_date and until_date and since_date > until_date:
+            raise ValidationError(_("La date de début doit précéder la date de fin."))
+        if raw_ministry and raw_ministry not in assistant_rh.MINISTRIES:
+            raise ValidationError(_("Ministère invalide."))
+        return since_date, until_date, (raw_ministry or None)
+
+    _REPORTING_ERRORS = (
+        assistant_rh_reporting.ReportingAPIError,
+        ImproperlyConfigured,
+        PermissionDenied,
+        DRFPermissionDenied,
+    )
+    _XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+    def _handle_toggle_questions_sync(self, request):
+        enabled = (request.POST.get("enabled") or "").strip().lower() == "true"
+        try:
+            updated = assistant_rh_reporting.set_questions_sync_enabled(request.user, enabled)
+        except self._REPORTING_ERRORS as exc:
+            return None, str(exc)
+        logger.info(
+            "Assistant RH reporting toggle updated by superuser %s: enabled=%s",
+            request.user.pk,
+            updated.get("grist_questions_sync_enabled"),
+        )
+        messages.success(
+            request,
+            _("Synchronisation Grist Questions (2A) activée.")
+            if updated.get("grist_questions_sync_enabled")
+            else _("Synchronisation Grist Questions (2A) désactivée."),
+        )
+        return redirect(reverse("admin:core_assistantrhinvitation_reporting")), None
+
+    def _handle_export_xlsx(self, request):
+        try:
+            since_date, until_date, ministry = self._parse_export_filters(request)
+            payload = assistant_rh_reporting.export_questions_rows(
+                request.user, since=since_date, until=until_date, ministry=ministry
+            )
+            xlsx_bytes = assistant_rh_reporting.build_questions_xlsx(
+                payload.get("rows", []),
+                truncated=bool(payload.get("truncated")),
+            )
+        except ValidationError as exc:
+            return None, exc.message
+        except self._REPORTING_ERRORS as exc:
+            return None, str(exc)
+        logger.info(
+            "Assistant RH Excel export by superuser %s: rows=%s truncated=%s",
+            request.user.pk,
+            payload.get("count", len(payload.get("rows", []))),
+            payload.get("truncated", False),
+        )
+        today_tag = timezone.localdate().strftime("%Y%m%d")
+        response = HttpResponse(xlsx_bytes, content_type=self._XLSX_CONTENT_TYPE)
+        response["Content-Disposition"] = (
+            f'attachment; filename="assistant-rh-questions-{today_tag}.xlsx"'
+        )
+        response["Cache-Control"] = "no-store"
+        if payload.get("truncated"):
+            response["X-Export-Truncated"] = "true"
+        return response, None
+
+    def reporting_view(self, request):
+        """Manage Grist Questions (2A) toggle and unified Excel (2B) export."""
+        if not (request.user.is_active and request.user.is_superuser):
+            raise PermissionDenied
+
+        api_error = None
+        reporting_settings = None
+        ministry_choices = [
+            (m, assistant_rh_reporting.MINISTRY_LABELS.get(m, m.upper()))
+            for m in assistant_rh.MINISTRIES
+        ]
+        is_post = request.method == "POST"
+        export_since = (request.POST.get("since") or "").strip() if is_post else ""
+        export_until = (request.POST.get("until") or "").strip() if is_post else ""
+        export_ministry = (request.POST.get("ministry") or "").strip().lower() if is_post else ""
+
+        if is_post:
+            action = (request.POST.get("action") or "").strip()
+            if action == "toggle_questions_sync":
+                response, api_error = self._handle_toggle_questions_sync(request)
+                if response is not None:
+                    return response
+            elif action == "export_xlsx":
+                response, api_error = self._handle_export_xlsx(request)
+                if response is not None:
+                    return response
+
+        try:
+            reporting_settings = assistant_rh_reporting.get_reporting_settings(request.user)
+        except self._REPORTING_ERRORS as exc:
+            if not api_error:
+                api_error = str(exc)
+
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.opts,
+            "title": _("Reporting & Export Grist"),
+            "api_error": api_error,
+            "reporting_settings": reporting_settings,
+            "ministry_choices": ministry_choices,
+            "export_since": export_since,
+            "export_until": export_until,
+            "export_ministry": export_ministry,
+        }
+        return render(request, "admin/core/assistant_rh_reporting.html", context)
