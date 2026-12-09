@@ -76,6 +76,25 @@ const Wrapper = ({ children }: PropsWithChildren) => (
 const renderModal = () =>
   render(<SettingsModal isOpen onClose={vi.fn()} />, { wrapper: Wrapper });
 
+describe('SettingsModal general tab', () => {
+  it('shows conversation analysis toggle outside Assistant RH', () => {
+    renderModal();
+    expect(
+      within(screen.getByTestId('tab-general')).getByLabelText(
+        'Allow conversation analysis',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('hides conversation analysis toggle in Assistant RH mode', () => {
+    mockConfig.mockReturnValue({ ASSISTANT_RH_ENABLED: true });
+    renderModal();
+    expect(
+      screen.queryByLabelText('Allow conversation analysis'),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe('SettingsModal connectors tab', () => {
   it('hides the connectors tab when all connector flags are off', () => {
     renderModal();
