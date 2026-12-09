@@ -8,6 +8,7 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- 🔧(front) hide conversation analysis toggle in Assistant RH settings.
 - ✨(admin) add Grist questions sync toggle and unified Excel export.
 - Update dompurify to 3.5.0 to clear the frontend Trivy scan.
 - Add Django admin multi-group management and CSV import for RH invitations.
