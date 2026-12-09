@@ -127,39 +127,40 @@ export const SettingsModal = ({ onClose, isOpen }: SettingsModalProps) => {
             </DropdownMenu>
           </Box>
 
-          <Box $gap="2xs">
-            <Text
-              $size="md"
-              $weight="500"
-              $theme="greyscale"
-              $variation="850"
-              $padding={{ top: 'xs' }}
-            >
-              {t('Allow conversation analysis')}
-            </Text>
-            <Box $direction="row" $justify="space-between" $align="center">
-              <Box $css="max-width: 70%;">
-                <Text
-                  $css={`
+          {!isAssistantRh && (
+            <Box $gap="2xs">
+              <Text
+                $size="md"
+                $weight="500"
+                $theme="greyscale"
+                $variation="850"
+                $padding={{ top: 'xs' }}
+              >
+                {t('Allow conversation analysis')}
+              </Text>
+              <Box $direction="row" $justify="space-between" $align="center">
+                <Box $css="max-width: 70%;">
+                  <Text
+                    $css={`
                   display: inline-block;
                 `}
-                  $size="xs"
-                  $theme="greyscale"
-                  $variation="600"
-                  $weight="400"
-                  $padding={{ bottom: 'sm' }}
-                >
-                  {t(
-                    'If enabled, this allows us to analyse your exchanges to improve the Assistant. If disabled, all conversations remain confidential and are not used in any way. ',
-                  )}
-                  <StyledLink
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={t(
-                      'Learn more about data usage (open in new tab)',
+                    $size="xs"
+                    $theme="greyscale"
+                    $variation="600"
+                    $weight="400"
+                    $padding={{ bottom: 'sm' }}
+                  >
+                    {t(
+                      'If enabled, this allows us to analyse your exchanges to improve the Assistant. If disabled, all conversations remain confidential and are not used in any way. ',
                     )}
-                    href="https://docs.numerique.gouv.fr/docs/53d1dfb9-481d-4a68-b75c-7208c03d4dec/"
-                    $css={`
+                    <StyledLink
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={t(
+                        'Learn more about data usage (open in new tab)',
+                      )}
+                      href="https://docs.numerique.gouv.fr/docs/53d1dfb9-481d-4a68-b75c-7208c03d4dec/"
+                      $css={`
                     display: inline;
                     color: var(--c--contextuals--content--semantic--neutral--primary);
                     text-decoration: underline;
@@ -170,21 +171,22 @@ export const SettingsModal = ({ onClose, isOpen }: SettingsModalProps) => {
                       border-radius: 4px;
                     }
                   `}
-                  >
-                    {t('Learn more about data usage.')}
-                  </StyledLink>
-                </Text>
+                    >
+                      {t('Learn more about data usage.')}
+                    </StyledLink>
+                  </Text>
+                </Box>
+                <ToggleSwitch
+                  checked={user?.allow_conversation_analytics ?? false}
+                  onChange={() =>
+                    void handleToggleChange('allow_conversation_analytics')
+                  }
+                  disabled={isPending}
+                  aria-label={t('Allow conversation analysis')}
+                />
               </Box>
-              <ToggleSwitch
-                checked={user?.allow_conversation_analytics ?? false}
-                onChange={() =>
-                  void handleToggleChange('allow_conversation_analytics')
-                }
-                disabled={isPending}
-                aria-label={t('Allow conversation analysis')}
-              />
             </Box>
-          </Box>
+          )}
         </Box>
       </>
     );
