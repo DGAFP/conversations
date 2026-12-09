@@ -132,6 +132,20 @@ describe('OnboardingButton', () => {
     expect(screen.getByTestId('onboarding-modal')).toBeInTheDocument();
   });
 
+  it('hides the help menu button in Assistant RH mode', () => {
+    mockConfig = {
+      ASSISTANT_RH_ENABLED: true,
+      FRONTEND_DOCUMENTATION_URL: 'https://docs.test/',
+      FRONTEND_CONTACT_EMAIL: 'help@test.com',
+    };
+    render(<OnboardingButton />, { wrapper: AppWrapper });
+    expect(
+      screen.queryByRole('button', { name: 'Open help menu' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Onboarding')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('onboarding-modal')).not.toBeInTheDocument();
+  });
+
   it('shows the current version on a disabled latest-release row', () => {
     render(<OnboardingButton />, { wrapper: AppWrapper });
     const releaseItem = screen.getByRole('button', { name: /Latest release/ });

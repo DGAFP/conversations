@@ -78,6 +78,10 @@ export const OnboardingButton = () => {
     );
   }, [t, documentationUrl, contactEmail]);
 
+  if (config?.ASSISTANT_RH_ENABLED) {
+    return null;
+  }
+
   return (
     <>
       <DropdownMenu
