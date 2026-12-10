@@ -9,10 +9,11 @@ import remarkMath from 'remark-math';
 import { Text } from '@/components';
 import { useCunninghamTheme } from '@/cunningham';
 import { CodeBlock } from '@/features/chat/components/CodeBlock';
+import { remarkHtmlBreaks } from '@/features/chat/utils/remarkHtmlBreaks';
 
 // Memoized markdown plugins - created once at module level
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const REMARK_PLUGINS: any[] = [remarkGfm, remarkMath];
+const REMARK_PLUGINS: any[] = [remarkGfm, remarkMath, remarkHtmlBreaks];
 // // eslint-disable-next-line @typescript-eslint/no-explicit-any
 
 import { getHighlighter } from '../utils/shiki';
