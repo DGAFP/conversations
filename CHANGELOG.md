@@ -8,6 +8,7 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- 🐛(front) render HTML `<br>` tags as line breaks in Markdown responses.
 - 🔧(front) hide help and onboarding menu button in Assistant RH.
 - 🔧(front) hide conversation analysis toggle in Assistant RH settings.
 - ✨(admin) add Grist questions sync toggle and unified Excel export.
