@@ -8,6 +8,8 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- Isolate tabular log checks from plain text warnings and batch
+  Langfuse test spans until flush.
 - Prepare optional Hermes delivery with reviewed backend and frontend images
   and preserve their identities during promotion and recovery.
 - Update Django to 5.2.20 for the backend security fixes.

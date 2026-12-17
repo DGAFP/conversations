@@ -38,6 +38,8 @@ def langfuse_client_fixture():
         host="https://langfuse.example.com",
         environment="test",
         debug=True,
+        # Keep each test's spans in one batch until its explicit flush, even on slow CI workers.
+        flush_interval=600,
     )
     yield langfuse_client
     langfuse_client._resources.prompt_cache._task_manager.shutdown()  # pylint: disable=protected-access
