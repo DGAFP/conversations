@@ -8,6 +8,7 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- Separate image candidate preparation from Hermes tag authorization.
 - Isolate tabular log checks from plain text warnings and batch
   Langfuse test spans until flush.
 - Prepare optional Hermes delivery with reviewed backend and frontend images

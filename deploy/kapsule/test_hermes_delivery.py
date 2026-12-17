@@ -3,10 +3,24 @@
 import copy
 import hashlib
 import json
+from pathlib import Path
 import unittest
 
 import hermes_delivery as h
 import release
+
+
+class WorkflowTest(unittest.TestCase):
+    def test_candidate_switch_is_independent_of_tag_delivery(self):
+        workflows = Path(__file__).resolve().parents[2] / ".github" / "workflows"
+        build = (workflows / "kapsule-staging.yml").read_text()
+        publish = (workflows / "tagged-release.yml").read_text()
+        condition = build.split("  candidate:", 1)[1].split("runs-on:", 1)[0]
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", condition)
+        self.assertIn("vars.CONVERSATIONS_CANDIDATE_ENABLED == 'true'", condition)
+        self.assertNotIn("CONVERSATIONS_PRE_TAG_ENABLED", build)
+        self.assertNotIn("CONVERSATIONS_CANDIDATE_ENABLED", publish)
+        self.assertIn("vars.CONVERSATIONS_PRE_TAG_ENABLED", publish)
 
 
 class BindingTest(unittest.TestCase):

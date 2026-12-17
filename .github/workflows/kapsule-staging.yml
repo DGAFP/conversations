@@ -74,7 +74,7 @@ jobs:
     if: >-
       github.repository == 'DGAFP/conversations' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      vars.CONVERSATIONS_PRE_TAG_ENABLED == 'true'
+      vars.CONVERSATIONS_CANDIDATE_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: kapsule-staging
     timeout-minutes: 45
