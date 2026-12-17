@@ -236,7 +236,11 @@ def test_task_reports_unexpected_errors_without_their_message(target, caplog):
         result = run_tabular_query_task(str(conversation.pk), {"table": "ventes"}, _deadline())
 
     assert result == {"ok": False, "key": None, "error": "failed"}
-    [line] = [r.msg for r in caplog.records if r.msg["event"] == "tabular_query_failed"]
+    [line] = [
+        record.msg
+        for record in caplog.records
+        if isinstance(record.msg, dict) and record.msg.get("event") == "tabular_query_failed"
+    ]
     assert line["error_type"] == "KeyError"
     assert "salaire_secret" not in caplog.text
 
@@ -300,7 +304,11 @@ def test_purge_deletes_only_old_tabular_results(caplog):
 
     assert not default_storage.exists(result_key)
     assert default_storage.exists(other_key)
-    purged = [r.msg for r in caplog.records if r.msg["event"] == "tabular_results_purged"]
+    purged = [
+        record.msg
+        for record in caplog.records
+        if isinstance(record.msg, dict) and record.msg.get("event") == "tabular_results_purged"
+    ]
     assert [line["deleted"] for line in purged] == [0, 1]
     default_storage.delete(other_key)
 
