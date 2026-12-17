@@ -4,6 +4,8 @@ The new path is off by default. Keep `CONVERSATIONS_PRE_TAG_ENABLED` unset or fa
 
 ## Candidate
 
+Only the repository variable `CONVERSATIONS_CANDIDATE_ENABLED=true` permits candidate preparation. It allows registry publication of scanned images, without creating a Git tag or enabling delivery. The separate `CONVERSATIONS_PRE_TAG_ENABLED` switch controls annotated releases. Disable candidate preparation by removing its variable.
+
 A successful push to main may build the backend and frontend on a separate runner in the staging environment. Both scans must pass before registry authentication. The runner uploads only `candidate.json` as `conversations-staging-candidate-ATTEMPT`. The two digests identify the images reviewed by QA. The isolated candidate job deliberately keeps credentials out of PR validation.
 
 ## Protected tag
