@@ -255,6 +255,10 @@ class ReleaseTest(unittest.TestCase):
         existing,
         wait,
     ):
+        api.side_effect = lambda path, *args, **kwargs: (
+            {"object": {"type": "commit", "sha": SHA}}
+            if path.startswith("git/ref/tags/") else {"id": 7}
+        )
         candidate.return_value = manifest()
         calls = []
 
