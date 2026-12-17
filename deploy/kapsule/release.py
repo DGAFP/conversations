@@ -16,6 +16,8 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+import hermes_delivery as hermes
+
 REPOSITORY = "DGAFP/conversations"
 STAGING_REGISTRY = "rg.fr-par.scw.cloud/assistant-rh-staging"
 TAG = re.compile(
@@ -354,17 +356,44 @@ def publish():
     values = Path("source/deploy/kapsule/" + target + ".yaml")
     if not values.is_file():
         raise RuntimeError("Reviewed environment values are missing: " + str(values))
+    scope = None
+    annotation = hermes.annotation_for(api, tag, sha)
+    if annotation and os.environ.get("CONVERSATIONS_PRE_TAG_ENABLED") != "true":
+        raise RuntimeError("Hermes delivery is disabled")
     if recovery:
         record = release_for(tag)
         candidate = read_manifest(record)
         if not receipt(record, candidate):
             raise RuntimeError("Only a previously validated delivery can be redeployed")
+        # A redelivery never depends on the lifetime of the original candidate ZIP.
+        # Verify the original tag against the exact manifest covered by the receipt.
+        if annotation:
+            scope = hermes.selection(
+                annotation, tag, sha, target == "production", candidate["definition_sha"]
+            )
+        hermes.check_saved(candidate, scope)
+        if (
+            candidate["source_sha"] != sha
+            or candidate["tag"] != tag
+            or candidate["target"] != target
+            or candidate["registry"] != registry
+            or candidate["cluster_server"] != server
+        ):
+            raise RuntimeError("Redelivery source or target changed")
+    elif annotation:
+        scope = hermes.selection(
+            annotation, tag, sha, target == "production", os.environ["GITHUB_SHA"]
+        )
+        candidate = hermes.resolve(
+            scope, hermes.load_candidate, release_for, read_manifest, receipt, serialized
+        )
     else:
         candidate = find_candidate(tag, sha) if target == "production" else None
     record = release_for(tag, create=True)
     saved = download(record, manifest_name)
     if saved is not None:
         manifest = read_manifest(record, manifest_name)
+        hermes.check_saved(manifest, scope)
         if (
             manifest["source_sha"] != sha
             or manifest["registry"] != registry
@@ -389,6 +418,8 @@ def publish():
             "cluster_server": server,
             "chart_version": next_chart_version(registry_tags(registry)),
         }
+        if scope is not None:
+            reservation["hermes"] = scope
         upload(record, plan_name, serialized(reservation))
     else:
         reservation = json.loads(reservation)
@@ -403,6 +434,8 @@ def publish():
             }.items()
         ):
             raise RuntimeError("Delivery reservation changed")
+    if reservation.get("hermes") != scope:
+        raise RuntimeError("Delivery reservation has a different scope")
     own_deployment = (
         active
         and active["payload"].get("tag") == tag
@@ -455,7 +488,7 @@ def publish():
                 raise RuntimeError("Unexpected candidate image repository")
             source_config = (
                 os.environ["TARGET_REGISTRY_CONFIG"]
-                if recovery
+                if recovery or target == "staging"
                 else os.environ["SOURCE_REGISTRY_CONFIG"]
             )
             command(
@@ -551,7 +584,7 @@ def publish():
                 image + "@" + digest,
             )
         manifest[name] = {"repository": image, "digest": digest}
-    manifest["candidate"] = candidate["tag"] if candidate else None
+    manifest["candidate"] = candidate.get("tag") if candidate else None
     with tempfile.TemporaryDirectory() as temporary:
         package = "conversations-" + manifest["chart_version"] + ".tgz"
         archive = download(record, package)

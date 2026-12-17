@@ -29,6 +29,9 @@ jobs:
           python3 deploy/kapsule/test_wait_required_checks.py
           python3 deploy/kapsule/test_package_staging.py
           python3 deploy/kapsule/test_release.py
+          python3 deploy/kapsule/test_hermes_delivery.py
+          python3 deploy/kapsule/test_hermes_artifact.py
+          python3 deploy/kapsule/test_hermes_publish.py
           bash -n deploy/kapsule/deploy.sh
           helm lint src/helm/conversations -f deploy/kapsule/staging.yaml
           helm template conversations src/helm/conversations -f deploy/kapsule/staging.yaml > /dev/null
@@ -65,3 +68,62 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
           ignore-unfixed: false
+
+  candidate:
+    needs: validate
+    if: >-
+      github.repository == 'DGAFP/conversations' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      vars.CONVERSATIONS_PRE_TAG_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: kapsule-staging
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567
+        with:
+          version: v0.75.0
+      - name: Build and scan both candidate images before authentication
+        run: |
+          set -euo pipefail
+          for name in backend frontend; do
+            file=Dockerfile
+            if [ "$name" = frontend ]; then file=src/frontend/Dockerfile; fi
+            docker buildx build --platform linux/amd64 --target "$name-production" \
+              --build-arg DOCKER_USER=1000:1000 --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -f "$file" --load -t "conversations-$name:review" .
+            trivy image --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 "conversations-$name:review"
+          done
+      - name: Push only the scanned images and record immutable references
+        env:
+          REGISTRY_KEY: ${{ secrets.SCW_REGISTRY_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          test -n "$REGISTRY_KEY"
+          printf '%s' "$REGISTRY_KEY" | docker login rg.fr-par.scw.cloud -u nologin --password-stdin
+          unset REGISTRY_KEY
+          for name in backend frontend; do
+            repo="rg.fr-par.scw.cloud/assistant-rh-staging/conversations-$name"
+            ref="$repo:candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            docker tag "conversations-$name:review" "$ref"
+            docker push "$ref"
+            digest=$(docker image inspect --format '{{json .RepoDigests}}' "$ref" | jq -er --arg repo "$repo@" \
+              '[.[] | select(startswith($repo)) | split("@")[1]] | unique | if length == 1 then .[0] else error("ambiguous digest") end')
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            export "${name^^}_DIGEST=$digest"
+          done
+          python3 -I deploy/kapsule/hermes_delivery.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: conversations-staging-candidate-${{ github.run_attempt }}
+          path: candidate.json
+          if-no-files-found: error
+          retention-days: 7

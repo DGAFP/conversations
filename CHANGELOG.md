@@ -8,6 +8,9 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- Prepare optional Hermes delivery with reviewed backend and frontend images
+  and preserve their identities during promotion and recovery.
+- Update Django to 5.2.20 for the backend security fixes.
 - 🐛(front) render HTML `<br>` tags as line breaks in Markdown responses.
 - 🔧(front) hide help and onboarding menu button in Assistant RH.
 - 🔧(front) hide conversation analysis toggle in Assistant RH settings.
