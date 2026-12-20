@@ -120,6 +120,7 @@ class Publish(unittest.TestCase):
         for key in ["attempt", "run_id", "artifact_id"]:
             del self.scope[key]
         os.environ.update(
+            CONVERSATIONS_PRODUCTION_PRE_TAG_ENABLED="true",
             RELEASE_TAG=self.scope["tag"],
             RELEASE_REGISTRY="rg.fr-par.scw.cloud/assistant-rh-production",
         )
@@ -239,6 +240,13 @@ class Publish(unittest.TestCase):
                 release.publish()
         self.effects["upload"].assert_not_called()
         self.assertFalse(any(c[0] == "oras" for c in self.commands))
+
+    def test_staging_flag_never_enables_production(self):
+        self.production()
+        del os.environ["CONVERSATIONS_PRODUCTION_PRE_TAG_ENABLED"]
+        with self.assertRaisesRegex(RuntimeError, "disabled"):
+            release.publish()
+        self.effects["upload"].assert_not_called()
 
     def test_revocation(self):
         self.production()
