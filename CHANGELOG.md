@@ -8,6 +8,8 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- Verify production rollouts against the authenticated staging release and
+  separate staging and production tag permissions.
 - Separate image candidate preparation from Hermes tag authorization.
 - Isolate tabular log checks from plain text warnings and batch
   Langfuse test spans until flush.

@@ -29,6 +29,7 @@ jobs:
           python3 deploy/kapsule/test_wait_required_checks.py
           python3 deploy/kapsule/test_package_staging.py
           python3 deploy/kapsule/test_release.py
+          python3 deploy/kapsule/test_runtime_proof.py
           python3 deploy/kapsule/test_hermes_delivery.py
           python3 deploy/kapsule/test_hermes_artifact.py
           python3 deploy/kapsule/test_hermes_publish.py

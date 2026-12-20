@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import hermes_delivery as hermes
+import runtime_proof
 
 REPOSITORY = "DGAFP/conversations"
 STAGING_REGISTRY = "rg.fr-par.scw.cloud/assistant-rh-staging"
@@ -230,6 +231,22 @@ def receipt(release, manifest, name=RECEIPT_ASSET):
         return None
     found = asset(release, name)
     validators = os.environ.get("RELEASE_VALIDATORS", "").split(",")
+    if not found and manifest["target"] == "production" and name == RECEIPT_ASSET:
+        observed = asset(release, runtime_proof.ASSET)
+        if not observed:
+            return None
+        actor = observed["uploader"]
+        if actor["type"] != "User" or actor["login"] != "pcasad" or actor["login"] not in validators:
+            return None
+        runtime_proof.identity(manifest)
+        candidate = release_for(manifest["candidate"])
+        rc = read_manifest(candidate)
+        proof = receipt(candidate, rc)
+        if not proof or resolve_tag(rc["tag"]) != rc["source_sha"]:
+            return None
+        return runtime_proof.validate(
+            json.loads(download(release, runtime_proof.ASSET)), manifest, rc, proof
+        )
     if (
         not found
         or found["uploader"]["login"] not in validators
@@ -358,7 +375,9 @@ def publish():
         raise RuntimeError("Reviewed environment values are missing: " + str(values))
     scope = None
     annotation = hermes.annotation_for(api, tag, sha)
-    if annotation and os.environ.get("CONVERSATIONS_PRE_TAG_ENABLED") != "true":
+    flag = ("CONVERSATIONS_PRODUCTION_PRE_TAG_ENABLED" if target == "production"
+            else "CONVERSATIONS_PRE_TAG_ENABLED")
+    if annotation and os.environ.get(flag) != "true":
         raise RuntimeError("Hermes delivery is disabled")
     if recovery:
         record = release_for(tag)
@@ -651,7 +670,7 @@ def wait_for_receipt(record, manifest, proof_name=RECEIPT_ASSET):
     while time.monotonic() < deadline:
         if receipt(record, manifest, proof_name):
             complete(manifest)
-            sys.stdout.write("Observed deployment and authenticated recipe validated.\n")
+            sys.stdout.write("Observed deployment and delivery evidence validated.\n")
             return
         time.sleep(20)
     raise RuntimeError(
