@@ -20,7 +20,12 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("vars.CONVERSATIONS_CANDIDATE_ENABLED == 'true'", condition)
         self.assertNotIn("CONVERSATIONS_PRE_TAG_ENABLED", build)
         self.assertNotIn("CONVERSATIONS_CANDIDATE_ENABLED", publish)
-        self.assertIn("vars.CONVERSATIONS_PRE_TAG_ENABLED", publish)
+        self.assertNotIn("vars.CONVERSATIONS_PRE_TAG_ENABLED", publish)
+        for target in ("STAGING", "PRODUCTION"):
+            variable = f"CONVERSATIONS_{target}_PRE_TAG_ENABLED"
+            self.assertNotIn(variable, build)
+            env = "CONVERSATIONS_PRE_TAG_ENABLED" if target == "STAGING" else variable
+            self.assertEqual(publish.count(env + ": ${{ vars." + variable + " }}"), 1)
 
 
 class BindingTest(unittest.TestCase):

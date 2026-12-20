@@ -70,7 +70,7 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      CONVERSATIONS_PRE_TAG_ENABLED: ${{ vars.CONVERSATIONS_PRE_TAG_ENABLED }}
+      CONVERSATIONS_PRE_TAG_ENABLED: ${{ vars.CONVERSATIONS_STAGING_PRE_TAG_ENABLED }}
       CONVERSATIONS_PRODUCTION_PRE_TAG_ENABLED: ${{ vars.CONVERSATIONS_PRODUCTION_PRE_TAG_ENABLED }}
       RELEASE_TAG: ${{ needs.plan.outputs.tag }}
       SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
