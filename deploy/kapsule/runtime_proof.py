@@ -18,7 +18,7 @@ def require(ok):
         raise ValueError("Invalid production delivery evidence")
 
 
-def fingerprint(data):
+def canonical_sha256(data):
     raw = (json.dumps(data, sort_keys=True, indent=2) + "\n").encode()
     return hashlib.sha256(raw).hexdigest()
 
@@ -38,7 +38,7 @@ def identity(manifest):
         require(item["repository"] == REGISTRY + "/conversations-" + part
                 and DIGEST.fullmatch(item["digest"]))
         images[part] = item["repository"] + "@" + item["digest"]
-    return dict(kind=KIND, manifest_sha256=fingerprint(manifest), tag=tag, target="production",
+    return dict(kind=KIND, manifest_sha256=canonical_sha256(manifest), tag=tag, target="production",
                 deployment_id=manifest["deployment_id"], source_sha=manifest["source_sha"],
                 rc_tag=manifest["candidate"], images=images,
                 flux_revision=manifest["chart_version"] + "@" + manifest["chart_digest"])
@@ -52,11 +52,11 @@ def validate(proof, manifest, rc, receipt):
             and all(rc[k]["digest"] == manifest[k]["digest"] for k in PARTS)
             and receipt["validated"] is True and receipt["target"] == "staging"
             and receipt["tag"] == rc["tag"] and receipt["source_sha"] == rc["source_sha"]
-            and receipt["manifest_sha256"] == fingerprint(rc) == proof["rc_manifest_sha256"]
-            and proof["rc_receipt_sha256"] == fingerprint(receipt))
+            and receipt["manifest_sha256"] == canonical_sha256(rc) == proof["rc_manifest_sha256"]
+            and proof["rc_receipt_sha256"] == canonical_sha256(receipt))
     if manifest.get("hermes"):
         scope = manifest["hermes"]
-        require(scope["manifest_sha256"] == fingerprint(rc) and scope["rc_tag"] == rc["tag"]
+        require(scope["manifest_sha256"] == canonical_sha256(rc) and scope["rc_tag"] == rc["tag"]
                 and scope["digests"] == {p: rc[p]["digest"] for p in PARTS})
     require(proof["validator"] == "pcasad" and proof["validated"] is True
             and HASH.fullmatch(proof["helm_values_sha256"])
@@ -117,7 +117,7 @@ def observe(manifest, get, helm_hash):
             and history["appVersion"] == manifest["source_sha"]
             and history["chartVersion"].startswith(manifest["chart_version"] + "+")
             and hooks and all(x["phase"] == "Succeeded" for x in hooks.values())
-            and fingerprint(helm["spec"].get("values", {})) == helm_hash)
+            and canonical_sha256(helm["spec"].get("values", {})) == helm_hash)
     counts, serving = {}, {}
     pods = get("pods", "")["items"]
     for part in WORKERS:

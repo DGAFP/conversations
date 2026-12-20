@@ -21,7 +21,7 @@ class Runtime(unittest.TestCase):
             self.m[k] = dict(repository=rt.REGISTRY + "/conversations-" + k, digest=D)
         self.rc = copy.deepcopy(self.m)
         self.rc.update(tag=self.m["candidate"], target="staging")
-        self.receipt = dict(manifest_sha256=rt.fingerprint(self.rc), validated=True,
+        self.receipt = dict(manifest_sha256=rt.canonical_sha256(self.rc), validated=True,
                             target="staging", source_sha=SHA, tag=self.rc["tag"])
         self.resources = {}
         meta = dict(generation=1)
@@ -53,8 +53,8 @@ class Runtime(unittest.TestCase):
                 status = dict(phase="Running", conditions=flags, containerStatuses=[container],
                               podIPs=[dict(ip="192.0.2.1")])
                 self.pods.append(dict(metadata=dict(uid=part, name=name), status=status))
-        self.proof = dict(self.observe(), rc_manifest_sha256=rt.fingerprint(self.rc),
-                          rc_receipt_sha256=rt.fingerprint(self.receipt), validated=True, validator="pcasad")
+        self.proof = dict(self.observe(), rc_manifest_sha256=rt.canonical_sha256(self.rc),
+                          rc_receipt_sha256=rt.canonical_sha256(self.receipt), validated=True, validator="pcasad")
 
     def get(self, kind, name):
         if kind == "pods":
@@ -64,7 +64,7 @@ class Runtime(unittest.TestCase):
         return self.resources[name]
 
     def observe(self):
-        return rt.observe(self.m, self.get, rt.fingerprint({}))
+        return rt.observe(self.m, self.get, rt.canonical_sha256({}))
 
     def test_exact_images(self):
         self.assertTrue(rt.validate(self.proof, self.m, self.rc, self.receipt))
