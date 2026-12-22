@@ -8,6 +8,7 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- Update parse5 to 8.1.1 and Vite to 8.3.8 to fix frontend vulnerabilities.
 - Verify production rollouts against the authenticated staging release and
   separate staging and production tag permissions.
 - Separate image candidate preparation from Hermes tag authorization.
