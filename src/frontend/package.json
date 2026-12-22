@@ -43,7 +43,7 @@
     "flatted": "^3.4.0",
     "fast-uri": "3.1.9",
     "source-map-js": "1.2.2",
-    "vite": "8.3.6",
+    "vite": "8.3.8",
     "undici": "8.12.3",
     "seroval": "1.7.7",
     "@fastify/busboy": "3.2.2",
@@ -58,6 +58,7 @@
     "figlet": "1.12.0",
     "handlebars": "^4.7.10",
     "dompurify": "^3.5.0",
+    "parse5": "8.1.1",
     "zod": "^4.6.6",
     "cross-spawn": "^7.1.2"
   }
