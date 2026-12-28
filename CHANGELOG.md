@@ -8,6 +8,7 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- 🐛(front) coalesce chat textarea resize and focus effect on rapid typing.
 - 🐛(security) update pypdf to 7.2.0 and domutils to 4.1.2 for Trivy.
 - 🐛(front) upgrade NGINX to 1.30.9 and disable `server_tokens`
   (`nginx/nginx-unprivileged:1.30.9-alpine3.24`, CERTFR-2026-ALE-017).
