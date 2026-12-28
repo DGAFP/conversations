@@ -8,6 +8,9 @@ and this project adheres to
 
 ## Unreleased — Assistant RH
 
+- 🐛(security) update pypdf to 7.2.0 and domutils to 4.1.2 for Trivy.
+- 🐛(front) upgrade NGINX to 1.30.9 and disable `server_tokens`
+  (`nginx/nginx-unprivileged:1.30.9-alpine3.24`, CERTFR-2026-ALE-017).
 - Update parse5 to 8.1.1 and Vite to 8.3.8 to fix frontend vulnerabilities.
 - Verify production rollouts against the authenticated staging release and
   separate staging and production tag permissions.
