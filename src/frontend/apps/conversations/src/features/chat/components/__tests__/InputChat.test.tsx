@@ -428,4 +428,45 @@ describe('InputChat', () => {
     const fileInput: HTMLInputElement = screen.getByTestId('chat-file-input');
     expect(fileInput.accept).toBe('.pdf,.txt,image/*');
   });
+
+  it('coalesces textarea resize frames during rapid typing', async () => {
+    const user = userEvent.setup();
+    const rafCallbacks: FrameRequestCallback[] = [];
+    const rafSpy = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((cb) => {
+        rafCallbacks.push(cb);
+        return rafCallbacks.length;
+      });
+    const cafSpy = vi
+      .spyOn(window, 'cancelAnimationFrame')
+      .mockImplementation(() => {});
+
+    try {
+      const handleInputChange = vi.fn();
+      const { unmount } = render(
+        <InputChat
+          {...defaultProps}
+          handleInputChange={handleInputChange}
+          status="ready"
+        />,
+        { wrapper: AppWrapper },
+      );
+
+      const textarea = screen.getByRole('textbox', {
+        name: 'Enter your message or a question',
+      });
+      await user.type(textarea, 'abc');
+
+      expect(handleInputChange).toHaveBeenCalledTimes(3);
+      expect(rafSpy).toHaveBeenCalledTimes(3);
+      expect(cafSpy).toHaveBeenCalledTimes(2);
+
+      unmount();
+      expect(cafSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      rafSpy.mockRestore();
+      cafSpy.mockRestore();
+    }
+  });
 });

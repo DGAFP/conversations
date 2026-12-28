@@ -212,11 +212,12 @@ export const InputChat = ({
     }
   }, [messagesLength, status]);
 
+  const isInputEmpty = !input;
   useEffect(() => {
-    if (textareaRef.current && status === 'ready' && !input) {
+    if (textareaRef.current && status === 'ready' && isInputEmpty) {
       textareaRef.current.focus();
     }
-  }, [status, input]);
+  }, [status, isInputEmpty]);
 
   const validateAndAddFiles = useCallback(
     (filesToAdd: File[]) => {
@@ -325,14 +326,29 @@ export const InputChat = ({
 
   const formPadding = isDesktop ? STYLES.formPadding : STYLES.formPaddingMobile;
 
+  const resizeFrameRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (resizeFrameRef.current !== null) {
+        cancelAnimationFrame(resizeFrameRef.current);
+      }
+    };
+  }, []);
+
   // handlers
   const handleTextareaChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       handleInputChange(e);
       const textarea = e.target;
-      textarea.style.height = 'auto';
-      const newHeight = Math.min(textarea.scrollHeight, 200);
-      textarea.style.height = `${newHeight}px`;
+      if (resizeFrameRef.current !== null) {
+        cancelAnimationFrame(resizeFrameRef.current);
+      }
+      resizeFrameRef.current = requestAnimationFrame(() => {
+        resizeFrameRef.current = null;
+        textarea.style.height = 'auto';
+        const newHeight = Math.min(textarea.scrollHeight, 200);
+        textarea.style.height = `${newHeight}px`;
+      });
     },
     [handleInputChange],
   );
@@ -344,6 +360,10 @@ export const InputChat = ({
         if (isInputDisabled) return;
         if (status === 'streaming' || status === 'submitted') return;
         if (cooldownRemaining > 0) return;
+        if (resizeFrameRef.current !== null) {
+          cancelAnimationFrame(resizeFrameRef.current);
+          resizeFrameRef.current = null;
+        }
         const textarea = e.target as HTMLTextAreaElement;
         textarea.style.height = '0';
         e.currentTarget.form?.requestSubmit?.();
